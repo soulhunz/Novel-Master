@@ -62,7 +62,14 @@ async function loadAll ({ force = false } = {}) {
   inflight = (async () => {
     try {
       const entries = await Promise.all(
-        Object.entries(SHEETS).map(async ([key, def]) => [key, await fetchSheetRaw(def.sheet)])
+        Object.entries(SHEETS).map(async ([key, def]) => {
+          if (!def.optional) return [key, await fetchSheetRaw(def.sheet)]
+          // แท็บเสริม: ถ้าไม่มีในชีต Google จะส่งแท็บแรกกลับมาแทน → ตรวจหัวคอลัมน์ก่อนใช้
+          try {
+            const raw = await fetchSheetRaw(def.sheet)
+            return [key, def.expectHeader.test(raw[0]?.[0] || '') ? raw : []]
+          } catch { return [key, []] }
+        })
       )
       state.raw = Object.fromEntries(entries)
       state.loadedAt = Date.now()

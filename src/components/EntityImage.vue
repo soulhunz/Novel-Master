@@ -53,5 +53,8 @@ const ratioNum = computed(() => {
   background: repeating-linear-gradient(45deg, rgba(128,128,128,.08) 0 8px, rgba(128,128,128,.14) 8px 16px);
   border: 1px dashed rgba(128, 128, 128, .45);
   border-radius: 6px;
+  text-align: center;
+  padding: 6px;
+  line-height: 1.4;
 }
 </style>

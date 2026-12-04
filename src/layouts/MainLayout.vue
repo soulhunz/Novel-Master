@@ -36,8 +36,29 @@
           <q-item-section>ภาพรวม</q-item-section>
         </q-item>
         <q-separator spaced />
+
+        <!-- นิยาย -->
+        <q-item-label header class="q-py-xs">นิยาย</q-item-label>
+        <q-item v-for="n in novels" :key="n.id" clickable :to="`/novel/${n.id}`" class="nav-item" active-class="nav-active">
+          <q-item-section avatar><q-icon name="menu_book" color="clay" /></q-item-section>
+          <q-item-section>
+            <q-item-label lines="1">{{ n.cells[1] }}</q-item-label>
+            <q-item-label caption>{{ n.id }}</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item clickable to="/novels" exact class="nav-item" active-class="nav-active">
+          <q-item-section avatar><q-icon name="auto_stories" color="grey-6" /></q-item-section>
+          <q-item-section>
+            <q-item-label>{{ novels.length ? 'นิยายทั้งหมด' : 'โครงเรื่อง' }}</q-item-label>
+            <q-item-label caption>Novels</q-item-label>
+          </q-item-section>
+          <q-item-section side><q-badge class="soft-badge" :label="novels.length" /></q-item-section>
+        </q-item>
+
+        <q-separator spaced />
+        <q-item-label header class="q-py-xs">ข้อมูลโลก</q-item-label>
         <q-item
-          v-for="(def, key) in SHEETS" :key="key" clickable :to="`/${key}`"
+          v-for="(def, key) in navSheets" :key="key" clickable :to="`/${key}`"
           class="nav-item" active-class="nav-active"
         >
           <q-item-section avatar><q-icon :name="def.icon" :color="def.color" /></q-item-section>
@@ -82,6 +103,9 @@ const { state, loadAll, tables } = useNovelData()
 const drawer = ref(false)
 const q = ref('')
 const sheetUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`
+
+const navSheets = Object.fromEntries(Object.entries(SHEETS).filter(([, d]) => !d.hidden))
+const novels = computed(() => tables.value.novels?.rows || [])
 
 const counts = computed(() => {
   const out = {}

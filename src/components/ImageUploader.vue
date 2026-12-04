@@ -1,7 +1,7 @@
 <template>
   <div class="image-uploader">
     <EntityImage :src="src" :icon="icon" :width="width" icon-size="48px"
-      :label="uploadEnabled ? 'คลิกหรือวางไฟล์เพื่ออัปโหลดรูป' : 'พื้นที่สำหรับรูป'" />
+      :label="uploadEnabled ? 'คลิกหรือลากรูปมาวาง' : 'พื้นที่สำหรับรูป'" />
     <div
       v-if="uploadEnabled"
       class="image-uploader__overlay" :class="{ dragging, busy }"

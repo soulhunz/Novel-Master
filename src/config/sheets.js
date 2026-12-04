@@ -3,6 +3,33 @@
 export const SHEET_ID = import.meta.env.VITE_SHEET_ID || '1SiHV74oIhp6KxzfaAFOEQ0xJg2whoYn-vWQVx-LAB5E'
 
 export const SHEETS = {
+  // ---- นิยาย / โครงเรื่อง (แท็บเสริม: ถ้ายังไม่มีในชีต แอปจะแสดงวิธีสร้าง) ----
+  novels: {
+    sheet: 'Novels',
+    label: 'นิยาย',
+    en: 'Novels',
+    icon: 'auto_stories',
+    color: 'clay',
+    titleCol: 1,
+    subtitleCols: [3],
+    chipCols: [2, 5],
+    optional: true,
+    hidden: true, // ไม่แสดงในเมนูแบบตาราง (มีหน้าของตัวเอง)
+    expectHeader: /^novel\s*id/i
+  },
+  plot: {
+    sheet: 'Plot_Outline',
+    label: 'โครงเรื่อง',
+    en: 'Plot Outline',
+    icon: 'menu_book',
+    color: 'clay',
+    titleCol: 5,
+    subtitleCols: [6],
+    chipCols: [2, 3, 4],
+    optional: true,
+    hidden: true,
+    expectHeader: /^plot\s*id/i
+  },
   islands: {
     sheet: 'Islands_World',
     label: 'เกาะ / โลก',
@@ -83,4 +110,4 @@ export const SHEETS = {
 
 // รูปแบบรหัสที่ใช้อ้างอิงข้ามตาราง เช่น ISL01-MC, RAC01, FAC03, SRC-TEC, TEC-001, GLB-FAC01
 export const ID_PATTERN =
-  /\b(?:GLB-[A-Z]{3}\d{2}|ISL\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC)-\d{3})\b/g
+  /\b(?:NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|ISL\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC)-\d{3})\b/g

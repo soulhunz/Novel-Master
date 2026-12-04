@@ -1,0 +1,135 @@
+<template>
+  <q-page padding>
+    <div v-if="!novel" class="text-grey q-pa-xl text-center">
+      <q-spinner v-if="state.loading" size="32px" />
+      <template v-else>ไม่พบนิยายรหัส <b>{{ id }}</b></template>
+    </div>
+
+    <template v-else>
+      <!-- หัวเรื่อง -->
+      <div class="row no-wrap q-gutter-lg q-mb-lg">
+        <ImageUploader :key="novel.id" :id="novel.id" :src="rowImage(novel, novelHeaders)" icon="auto_stories" width="140px" />
+        <div class="col" style="max-width: 860px">
+          <div class="field-label">{{ novel.id }}</div>
+          <div class="page-title" style="font-size: 1.8rem">{{ novel.cells[NV.title] }}</div>
+          <div class="q-gutter-xs q-my-sm">
+            <q-badge v-if="novel.cells[NV.genre]" outline color="clay" :label="novel.cells[NV.genre]" />
+            <q-badge v-if="novel.cells[NV.status]" class="soft-badge" :label="novel.cells[NV.status]" />
+          </div>
+          <div class="text-body1"><LinkedText :text="novel.cells[NV.synopsis]" /></div>
+          <div v-if="novel.cells[NV.world]" class="text-body2 q-mt-sm">
+            <span class="field-label">โลก / เกาะหลัก:</span> <LinkedText :text="novel.cells[NV.world]" />
+          </div>
+        </div>
+      </div>
+
+      <NovelSetupHelp v-if="!seasons.length && !tables.plot?.headers.length" />
+      <div v-else-if="!seasons.length" class="text-grey q-pa-lg">
+        ยังไม่มีโครงเรื่องของนิยายนี้ — เพิ่มแถวในแท็บ <b>Plot_Outline</b> โดยใส่ Novel ID = <code>{{ novel.id }}</code>
+      </div>
+
+      <template v-else>
+        <!-- ซีซัน -->
+        <q-tabs v-model="season" align="left" dense no-caps active-color="clay" indicator-color="clay" class="q-mb-md"
+          style="border-bottom: 1px solid var(--line)">
+          <q-tab v-for="s in seasons" :key="s.key" :name="s.key" :label="s.key" />
+        </q-tabs>
+
+        <div class="row q-col-gutter-xl">
+          <!-- สารบัญ -->
+          <div class="col-3 gt-sm">
+            <div class="toc">
+              <div class="field-label q-mb-xs">สารบัญ</div>
+              <template v-for="v in current.volumes" :key="v.key">
+                <a class="toc-vol" @click="scrollTo(`v-${v.key}`)">{{ volLabel(v) }}</a>
+                <a v-for="c in v.chapters" :key="c.cells[PL.chapter] + c.cells[PL.title]" class="toc-ch"
+                  @click="scrollTo(chAnchor(v, c))">ตอนที่ {{ c.cells[PL.chapter] }} {{ c.cells[PL.title] }}</a>
+              </template>
+            </div>
+          </div>
+
+          <!-- เนื้อหา -->
+          <div class="col-12 col-md-9 reading">
+            <div v-for="r in current.intro" :key="'i' + r.cells.join()" class="q-mb-lg">
+              <div class="text-h6 q-mb-xs">{{ r.cells[PL.title] || `เรื่องย่อ ${current.key}` }}</div>
+              <PlotBody :row="r" :headers="plotHeaders" />
+            </div>
+
+            <section v-for="v in current.volumes" :key="v.key" :id="`v-${v.key}`" class="q-mb-xl">
+              <div class="vol-title">{{ volLabel(v) }}</div>
+              <PlotBody v-if="v.info" :row="v.info" :headers="plotHeaders" class="q-mb-md" />
+
+              <div v-for="c in v.chapters" :key="c.cells[PL.chapter] + c.cells[PL.title]" :id="chAnchor(v, c)" class="chapter">
+                <div class="row items-center no-wrap q-gutter-sm">
+                  <div class="ch-num">{{ c.cells[PL.chapter] || '•' }}</div>
+                  <div class="col text-subtitle1 text-weight-medium">{{ c.cells[PL.title] }}</div>
+                  <q-badge v-if="c.cells[PL.status]" class="soft-badge" :label="c.cells[PL.status]" />
+                  <q-btn v-if="c.id" flat round dense size="sm" icon="open_in_new" @click="openId(c.id)" />
+                </div>
+                <PlotBody :row="c" :headers="plotHeaders" class="q-mt-xs" />
+              </div>
+            </section>
+          </div>
+        </div>
+      </template>
+    </template>
+  </q-page>
+</template>
+
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { useNovelData } from '@/composables/useNovelData'
+import { useNovels, NV, PL } from '@/composables/useNovels'
+import { useDetail } from '@/composables/useDetail'
+import { rowImage } from '@/utils/image'
+import LinkedText from '@/components/LinkedText.vue'
+import ImageUploader from '@/components/ImageUploader.vue'
+import NovelSetupHelp from '@/components/NovelSetupHelp.vue'
+import PlotBody from '@/components/PlotBody.vue'
+
+const props = defineProps({ id: { type: String, required: true } })
+const { state, tables } = useNovelData()
+const { novels, novelHeaders, plotHeaders, outlineOf } = useNovels()
+const { openId } = useDetail()
+
+const novel = computed(() => novels.value.find(n => n.id.toUpperCase() === props.id.toUpperCase()))
+const seasons = computed(() => novel.value ? outlineOf(novel.value.id) : [])
+const season = ref('')
+watch(seasons, s => { if (!s.some(x => x.key === season.value)) season.value = s[0]?.key || '' }, { immediate: true })
+const current = computed(() => seasons.value.find(s => s.key === season.value) || { intro: [], volumes: [] })
+
+const volLabel = v => {
+  const t = v.info?.cells[PL.title]
+  if (v.key === '-') return t || 'ไม่ระบุเล่ม'
+  return `เล่ม ${v.key}${t ? ': ' + t : ''}`
+}
+const chAnchor = (v, c) => `c-${v.key}-${c.cells[PL.chapter]}`
+const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+</script>
+
+<style scoped lang="scss">
+.reading { max-width: 860px; line-height: 1.8; }
+.vol-title {
+  font-size: 1.25rem; font-weight: 600; padding-bottom: 6px; margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.chapter {
+  padding: 14px 0 16px 0;
+  border-bottom: 1px dashed var(--line);
+  scroll-margin-top: 70px;
+}
+section { scroll-margin-top: 70px; }
+.ch-num {
+  min-width: 30px; height: 30px; border-radius: 8px; padding: 0 6px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); color: var(--text-2); font-size: 13px;
+}
+.toc {
+  position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto;
+  display: flex; flex-direction: column; font-size: 13.5px;
+  a { cursor: pointer; padding: 3px 6px; border-radius: 6px; color: var(--text-2); }
+  a:hover { background: var(--hover); color: var(--text); }
+  .toc-vol { color: var(--text); font-weight: 600; margin-top: 8px; }
+  .toc-ch { padding-left: 14px; }
+}
+</style>
