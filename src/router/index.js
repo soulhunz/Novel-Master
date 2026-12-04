@@ -1,0 +1,33 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import MainLayout from '@/layouts/MainLayout.vue'
+
+const list = key => ({
+  path: key,
+  name: key,
+  component: () => import('@/pages/EntityListPage.vue'),
+  props: { sheetKey: key }
+})
+
+export default createRouter({
+  history: createWebHashHistory(),
+  scrollBehavior: () => ({ top: 0 }),
+  routes: [
+    {
+      path: '/',
+      component: MainLayout,
+      children: [
+        { path: '', name: 'home', component: () => import('@/pages/HomePage.vue') },
+        list('islands'),
+        list('characters'),
+        list('races'),
+        list('factions'),
+        { path: 'links', name: 'links', component: () => import('@/pages/LinksPage.vue') },
+        { path: 'skills', name: 'skills', component: () => import('@/pages/SkillsPage.vue') },
+        { path: 'timeline', name: 'timeline', component: () => import('@/pages/TimelinePage.vue') },
+        { path: 'power', name: 'power', component: () => import('@/pages/PowerPage.vue') },
+        { path: 'search', name: 'search', component: () => import('@/pages/SearchPage.vue') }
+      ]
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/' }
+  ]
+})

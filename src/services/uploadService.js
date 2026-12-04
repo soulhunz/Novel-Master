@@ -1,0 +1,48 @@
+// อัปโหลดรูปผ่าน Google Apps Script (ดู apps-script/Code.gs)
+export const UPLOAD_API_URL = import.meta.env.VITE_UPLOAD_API_URL || ''
+export const uploadEnabled = !!UPLOAD_API_URL
+
+const KEY_STORAGE = 'novel-master:upload-key'
+export const getUploadKey = () => { try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' } }
+export const setUploadKey = k => { try { k ? localStorage.setItem(KEY_STORAGE, k) : localStorage.removeItem(KEY_STORAGE) } catch { /* ignore */ } }
+
+// ย่อรูปฝั่งเบราว์เซอร์ก่อนส่ง (ด้านยาวสุด 1400px, JPEG 88%) เพื่อให้อัปโหลดเร็ว
+export async function resizeImage (file, maxSide = 1400, quality = 0.88) {
+  if (file.type === 'image/gif') return readAsDataUrl(file) // เก็บภาพเคลื่อนไหวไว้
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
+  const w = Math.round(bitmap.width * scale)
+  const h = Math.round(bitmap.height * scale)
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h)
+  bitmap.close?.()
+  const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+  return canvas.toDataURL(type, quality)
+}
+
+function readAsDataUrl (file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result)
+    r.onerror = reject
+    r.readAsDataURL(file)
+  })
+}
+
+// ใช้ Content-Type text/plain (ค่าเริ่มต้นของ string body) เพื่อเลี่ยง CORS preflight ของ Apps Script
+export async function uploadImage (id, dataUrl, key) {
+  const res = await fetch(UPLOAD_API_URL, {
+    method: 'POST',
+    body: JSON.stringify({ key, id, data: dataUrl })
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+}
+
+export async function listUploadedImages () {
+  const res = await fetch(`${UPLOAD_API_URL}?action=list`, { cache: 'no-store' })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+}

@@ -1,0 +1,11 @@
+node_modules
+dist
+*.local
+.env.local
+.DS_Store
+
+# Google Apps Script (ไม่ขึ้น git)
+apps-script/
+*.gs
+# ค่าตั้งค่าเฉพาะเครื่อง (มี URL ของ Apps Script) — ใช้ .env.example เป็นแม่แบบ
+.env

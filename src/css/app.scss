@@ -1,0 +1,120 @@
+// ---------- ธีม: สว่างแบบกระดาษ / มืดแบบเทาอุ่น ----------
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #f0efeb;
+  --line: #e4e2dc;
+  --text: #37352f;
+  --text-2: #7b7870;
+  --hover: #efeee9;
+  --link: #a8694e;
+}
+// โหมดมืด: พื้น #141414
+body.body--dark {
+  color-scheme: dark;
+  --bg: #141414;
+  --surface: #141414;
+  --surface-2: #1c1c1c;
+  --line: #2a2a2a;
+  --text: #b9b9b9;
+  --text-2: #7c7c7c;
+  --hover: #1b1b1b;
+  --link: #c08d73;
+  color: var(--text) !important; // Quasar ตั้งเป็น #fff ซึ่งจ้าเกินไป
+}
+body {
+  font-family: 'IBM Plex Sans Thai', 'Noto Sans Thai', sans-serif;
+  background: var(--bg) !important;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+.q-page-container, .q-layout { background: var(--bg); }
+
+// การ์ด / dialog / เมนู ใช้พื้นผิวเดียวกันทั้งสองโหมด
+.q-card, .q-menu, .q-table__card, .q-markup-table { background: var(--surface) !important; color: var(--text); }
+.q-card--bordered, .q-table--bordered, .q-markup-table.q-table--bordered { border-color: var(--line) !important; }
+.q-separator { background: var(--line); }
+.q-field--outlined .q-field__control:before { border-color: var(--line); }
+.text-grey, .text-grey-7, .text-caption.text-grey { color: var(--text-2) !important; }
+.q-table th, .q-table td { border-color: var(--line) !important; }
+.q-table thead th { color: var(--text-2); font-weight: 600; }
+
+// แถบบนและเมนูข้าง
+.app-header {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border-bottom: 1px solid var(--line);
+}
+.app-drawer { background: var(--surface) !important; }
+.app-drawer.q-drawer--bordered { border-color: var(--line) !important; }
+.app-search .q-field__control { background: var(--surface-2) !important; border-radius: 8px; }
+.nav-active { background: var(--hover); color: var(--text) !important; font-weight: 600; }
+.nav-item { border-radius: 8px; margin: 1px 8px; }
+
+// สีหมวดหมู่แบบหม่น (ใช้แทนสีสดของ Quasar)
+$muted: (
+  "sage":  (#6f9a8a, #7fa898),
+  "clay":  (#b97a5f, #c9937a),
+  "moss":  (#7f9a62, #93a979),
+  "slate": (#5d6f8f, #8b9bb8),
+  "plum":  (#8b6f9a, #a893b5),
+  "ochre": (#b8924f, #c4a56c),
+  "rose":  (#b06a6a, #c08585),
+  "steel": (#5f8aa3, #80a3b8)
+);
+@each $name, $c in $muted {
+  .text-#{$name} { color: nth($c, 1) !important; }
+  .bg-#{$name} { background: nth($c, 1) !important; color: #fff; }
+  .body--dark .text-#{$name} { color: nth($c, 2) !important; }
+  .body--dark .bg-#{$name} { background: nth($c, 2) !important; color: var(--bg); }
+}
+
+// ---------- ส่วนประกอบทั่วไป ----------
+.pre-wrap { white-space: pre-wrap; line-height: 1.75; }
+.entity-card {
+  transition: border-color .15s ease, background .15s ease;
+  cursor: pointer;
+  height: 100%;
+  border-radius: 10px;
+  &:hover { border-color: var(--text-2) !important; background: var(--hover) !important; }
+}
+.id-link {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 40%, transparent);
+  text-underline-offset: 3px;
+  &:hover { text-decoration-color: var(--link); }
+}
+.field-label {
+  font-size: .76rem;
+  letter-spacing: .02em;
+  color: var(--text-2);
+}
+.page-title { font-size: 1.5rem; font-weight: 500; letter-spacing: -.01em; }
+.page-sub { color: var(--text-2); font-size: .95rem; font-weight: 400; }
+.soft-badge {
+  background: var(--surface-2) !important;
+  color: var(--text-2) !important;
+  border: 1px solid var(--line);
+  font-weight: 500;
+}
+.icon-tile {
+  width: 42px; height: 42px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line);
+  flex: none;
+}
+
+.body--dark .q-card--dark, .body--dark .q-table__card--dark { box-shadow: none; }
+.body--dark .q-dialog .q-card { background: var(--surface-2) !important; }
+.body--dark .q-item, .body--dark .q-field__native, .body--dark .q-field__input,
+.body--dark .q-tree__node-header-content, .body--dark .q-timeline__title,
+.body--dark .q-toolbar, .body--dark .q-btn { color: var(--text); }
+.body--dark .q-item__label--caption { color: var(--text-2); opacity: 1; }
+// โหมดมืด: ลดน้ำหนักตัวหนาลงเล็กน้อย ไม่ให้ตัวอักษรดูจ้า
+.body--dark {
+  .text-weight-bold, b, strong, th { font-weight: 600 !important; }
+  .id-link { font-weight: 600; }
+}
