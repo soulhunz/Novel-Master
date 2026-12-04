@@ -64,12 +64,12 @@
         <div class="row q-col-gutter-md q-mt-xl">
           <div class="col-6">
             <q-btn v-if="prev" outline no-caps class="full-width nav-btn" align="left" icon="chevron_left" @click="go(prev.n)">
-              <div class="ellipsis q-ml-xs"><div class="field-label">บทก่อนหน้า</div>{{ prev.title || chapterLabel(prev.n) }}</div>
+              <div class="col ellipsis q-ml-sm text-left"><div class="field-label">บทก่อนหน้า</div>{{ prev.title || chapterLabel(prev.n) }}</div>
             </q-btn>
           </div>
           <div class="col-6">
             <q-btn v-if="next" outline no-caps class="full-width nav-btn" align="right" icon-right="chevron_right" @click="go(next.n)">
-              <div class="ellipsis q-mr-xs text-right"><div class="field-label">บทถัดไป</div>{{ next.title || chapterLabel(next.n) }}</div>
+              <div class="col ellipsis q-mr-sm text-right"><div class="field-label">บทถัดไป</div>{{ next.title || chapterLabel(next.n) }}</div>
             </q-btn>
           </div>
         </div>
