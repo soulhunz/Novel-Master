@@ -13,7 +13,9 @@
 
       <q-card-section class="scroll" style="max-height: 72vh">
         <div v-if="entry.key !== 'power'" class="row justify-center q-mb-md">
-          <ImageUploader :key="entry.row.id" :id="entry.row.id" :src="image" :icon="def.icon" />
+          <!-- หน้าเว็บเป็นแบบอ่านอย่างเดียว ยกเว้นการอัปโหลดรูปตัวละคร -->
+          <ImageUploader v-if="entry.key === 'characters'" :key="entry.row.id" :id="entry.row.id" :src="image" :icon="def.icon" />
+          <EntityImage v-else :src="image" :icon="def.icon" width="200px" icon-size="48px" label="พื้นที่สำหรับรูป" />
         </div>
         <div v-for="(h, i) in headers" :key="i" v-show="entry.row.cells[i] && i !== imageCol" class="q-mb-md">
           <div class="field-label">{{ h.th }}<span v-if="h.en"> · {{ h.en }}</span></div>
@@ -50,6 +52,7 @@ import { useNovelData } from '@/composables/useNovelData'
 import { useDetail } from '@/composables/useDetail'
 import LinkedText from './LinkedText.vue'
 import ImageUploader from './ImageUploader.vue'
+import EntityImage from './EntityImage.vue'
 import { findImageCol, rowImage } from '@/utils/image'
 import { shortName } from '@/utils/names'
 

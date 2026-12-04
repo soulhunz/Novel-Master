@@ -8,7 +8,7 @@
     <template v-else>
       <!-- หัวเรื่อง -->
       <div class="row no-wrap q-gutter-lg q-mb-lg">
-        <ImageUploader :key="novel.id" :id="novel.id" :src="rowImage(novel, novelHeaders)" icon="auto_stories" width="140px" />
+        <EntityImage :src="rowImage(novel, novelHeaders)" icon="auto_stories" width="140px" icon-size="40px" />
         <div class="col" style="max-width: 860px">
           <div class="field-label">{{ novel.id }}</div>
           <div class="page-title" style="font-size: 1.8rem">{{ novel.cells[NV.title] }}</div>
@@ -83,7 +83,7 @@ import { useNovels, NV, PL } from '@/composables/useNovels'
 import { useDetail } from '@/composables/useDetail'
 import { rowImage } from '@/utils/image'
 import LinkedText from '@/components/LinkedText.vue'
-import ImageUploader from '@/components/ImageUploader.vue'
+import EntityImage from '@/components/EntityImage.vue'
 import NovelSetupHelp from '@/components/NovelSetupHelp.vue'
 import PlotBody from '@/components/PlotBody.vue'
 
