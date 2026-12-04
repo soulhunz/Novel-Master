@@ -21,7 +21,7 @@
 
 <script setup>
 const novelsHeader = ['Novel ID', 'ชื่อนิยาย (Title)', 'แนว (Genre)', 'เรื่องย่อ (Synopsis)', 'โลก / เกาะหลัก (World)', 'สถานะ (Status)', 'หมายเหตุ (Notes)'].join('\t')
-const plotHeader = ['Plot ID', 'Novel ID', 'ซีซัน (Season)', 'เล่ม (Volume)', 'ตอน (Chapter)', 'ชื่อ (Title)', 'โครงเรื่อง (Outline)', 'ตัวละคร (Characters)', 'ฉาก / เกาะ (Setting)', 'ปมที่ปูไว้ (Foreshadowing)', 'สถานะ (Status)'].join('\t')
+const plotHeader = ['Plot ID', 'Novel ID', 'ซีซัน (Season)', 'เล่ม (Volume)', 'ตอน (Chapter)', 'ชื่อ (Title)', 'โครงเรื่อง (Outline)', 'ตัวละคร (Characters)', 'ฉาก / เกาะ (Setting)', 'ปมที่ปูไว้ (Foreshadowing)', 'สถานะ (Status)', 'ลิงก์ต้นฉบับ (Doc)'].join('\t')
 </script>
 
 <style scoped>

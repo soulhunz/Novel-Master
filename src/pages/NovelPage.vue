@@ -56,7 +56,11 @@
             </div>
 
             <section v-for="v in current.volumes" :key="v.key" :id="`v-${v.key}`" class="q-mb-xl">
-              <div class="vol-title">{{ volLabel(v) }}</div>
+              <div class="vol-title row items-center no-wrap q-gutter-sm">
+                <div class="col">{{ volLabel(v) }}</div>
+                <q-btn v-if="hasVolume(vk(v))" outline dense no-caps size="sm" color="clay" icon="menu_book"
+                  label="อ่านต้นฉบับ" :to="{ name: 'read', params: { vol: vk(v) } }" />
+              </div>
               <PlotBody v-if="v.info" :row="v.info" :headers="plotHeaders" class="q-mb-md" />
 
               <div v-for="c in v.chapters" :key="c.cells[PL.chapter] + c.cells[PL.title]" :id="chAnchor(v, c)" class="chapter">
@@ -64,6 +68,8 @@
                   <div class="ch-num">{{ c.cells[PL.chapter] || '•' }}</div>
                   <div class="col text-subtitle1 text-weight-medium">{{ c.cells[PL.title] }}</div>
                   <q-badge v-if="c.cells[PL.status]" class="soft-badge" :label="c.cells[PL.status]" />
+                  <q-btn v-if="chNum(c) != null && hasChapter(vk(v), chNum(c))" flat dense no-caps size="sm" color="clay"
+                    icon="chrome_reader_mode" label="อ่าน" :to="{ name: 'read', params: { vol: vk(v), ch: String(chNum(c)) } }" />
                   <q-btn v-if="c.id" flat round dense size="sm" icon="open_in_new" @click="openId(c.id)" />
                 </div>
                 <PlotBody :row="c" :headers="plotHeaders" class="q-mt-xs" />
@@ -77,7 +83,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useNovelData } from '@/composables/useNovelData'
 import { useNovels, NV, PL } from '@/composables/useNovels'
 import { useDetail } from '@/composables/useDetail'
@@ -86,6 +92,8 @@ import LinkedText from '@/components/LinkedText.vue'
 import EntityImage from '@/components/EntityImage.vue'
 import NovelSetupHelp from '@/components/NovelSetupHelp.vue'
 import PlotBody from '@/components/PlotBody.vue'
+import { useManuscripts } from '@/composables/useManuscripts'
+import { volumeKey } from '@/utils/chapters'
 
 const props = defineProps({ id: { type: String, required: true } })
 const { state, tables } = useNovelData()
@@ -103,6 +111,10 @@ const volLabel = v => {
   if (v.key === '-') return t || 'ไม่ระบุเล่ม'
   return `เล่ม ${v.key}${t ? ': ' + t : ''}`
 }
+const { hasVolume, hasChapter, loadDocList } = useManuscripts()
+onMounted(() => loadDocList())
+const vk = v => volumeKey(novel.value?.id, current.value.key, v.key)
+const chNum = c => { const m = (c.cells[PL.chapter] || '').match(/\d+/); return m ? Number(m[0]) : null }
 const chAnchor = (v, c) => `c-${v.key}-${c.cells[PL.chapter]}`
 const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 </script>

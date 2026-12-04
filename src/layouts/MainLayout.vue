@@ -95,10 +95,12 @@ import { useRouter } from 'vue-router'
 import { SHEETS, SHEET_ID } from '@/config/sheets'
 import { useNovelData } from '@/composables/useNovelData'
 import DetailDialog from '@/components/DetailDialog.vue'
+import { useManuscripts } from '@/composables/useManuscripts'
 
 const $q = useQuasar()
 const router = useRouter()
 const { state, loadAll, tables } = useNovelData()
+const { loadDocList } = useManuscripts()
 
 const drawer = ref(false)
 const q = ref('')
@@ -126,6 +128,7 @@ function toggleDark () {
 }
 
 async function refresh () {
+  loadDocList({ force: true })
   await loadAll({ force: true })
   if (!state.error) $q.notify({ type: 'positive', message: 'อัปเดตข้อมูลจาก Google Sheet แล้ว', timeout: 1500 })
 }

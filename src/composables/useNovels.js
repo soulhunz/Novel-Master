@@ -3,7 +3,7 @@ import { useNovelData } from './useNovelData'
 
 // คอลัมน์ของแท็บ Novels / Plot_Outline (ลำดับคอลัมน์)
 export const NV = { id: 0, title: 1, genre: 2, synopsis: 3, world: 4, status: 5, notes: 6 }
-export const PL = { id: 0, novel: 1, season: 2, volume: 3, chapter: 4, title: 5, outline: 6, chars: 7, setting: 8, foreshadow: 9, status: 10 }
+export const PL = { id: 0, novel: 1, season: 2, volume: 3, chapter: 4, title: 5, outline: 6, chars: 7, setting: 8, foreshadow: 9, status: 10, doc: 11 }
 
 const normSeason = s => {
   const t = (s || '').trim()
