@@ -94,7 +94,8 @@ export const SHEETS = {
     color: 'rose',
     titleCol: 8,
     subtitleCols: [9],
-    chipCols: [1, 10],
+    chipCols: [16, 1, 10],
+    groupCol: 16, // ประเภท / ระดับเหตุการณ์
     optional: true,
     record: true,
     expectHeader: /^battle\s*id/i
