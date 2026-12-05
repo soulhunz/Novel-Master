@@ -18,9 +18,12 @@
             <EntityImage :src="rowImage(row, headers)" :icon="def.icon" width="64px" />
           </td>
           <td v-for="c in columns" :key="c.i" :class="colClass(c)" :style="{ minWidth: c.w, maxWidth: c.w }">
-            <span v-if="c.i === 0" class="text-weight-bold">{{ row.cells[0] }}</span>
-            <span v-else-if="c.i === def.titleCol" class="text-weight-bold">{{ row.cells[c.i] }}</span>
-            <LinkedText v-else :text="row.cells[c.i]" />
+            <!-- ตัดข้อความยาวเหลือไม่กี่บรรทัด — คลิกแถวเพื่อดูแบบเต็ม -->
+            <div class="cell-clamp">
+              <span v-if="c.i === 0" class="text-weight-bold">{{ row.cells[0] }}</span>
+              <span v-else-if="c.i === def.titleCol" class="text-weight-bold">{{ row.cells[c.i] }}</span>
+              <LinkedText v-else :text="row.cells[c.i]" />
+            </div>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -116,6 +119,10 @@ function colClass (c) {
   }
   .c-img { width: 86px; min-width: 86px; }
   td { white-space: pre-wrap; word-break: break-word; }
+  .cell-clamp {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4;
+    overflow: hidden;
+  }
   .sticky { position: sticky; z-index: 1; }
   thead .sticky { z-index: 3; }
   .s0 { left: 0; }

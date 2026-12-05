@@ -24,6 +24,26 @@
           </div>
         </div>
 
+        <!-- บันทึกที่อ้างถึงรหัสนี้ (การต่อสู้ / ข้อเท็จจริง / เหตุการณ์ / ประเด็น Canon) -->
+        <template v-for="g in recordGroups" :key="g.key">
+          <q-separator class="q-my-md" />
+          <div class="field-label q-mb-sm">
+            <q-icon :name="g.icon" :color="g.color" size="16px" class="q-mr-xs" />{{ g.label }} ({{ g.items.length }})
+          </div>
+          <q-list dense class="record-list">
+            <q-item v-for="r in g.items" :key="r.id" clickable class="record-item" @click="openId(r.id)">
+              <q-item-section>
+                <q-item-label class="ellipsis-2-lines">{{ r.name }}</q-item-label>
+                <q-item-label v-if="r.sub" caption class="ellipsis-2-lines">{{ r.sub }}</q-item-label>
+              </q-item-section>
+              <q-item-section side top>
+                <q-item-label caption>{{ r.id }}</q-item-label>
+                <q-item-label v-if="r.tag" caption>{{ r.tag }}</q-item-label>
+              </q-item-section>
+            </q-item>
+          </q-list>
+        </template>
+
         <template v-if="backRefs.length">
           <q-separator class="q-my-md" />
           <div class="field-label q-mb-sm">ถูกอ้างอิงใน ({{ backRefs.length }})</div>
@@ -74,19 +94,34 @@ const title = computed(() => {
   return e.key === 'power' ? e.row.cells[1] : e.row.cells[def.value.titleCol ?? 1]
 })
 
-// รายการอื่นที่กล่าวถึงรหัสนี้
-const backRefs = computed(() => {
+// รายการอื่นที่กล่าวถึงรหัสนี้ — แท็บแบบบันทึก (record: true) แยกเป็นหมวด ที่เหลือแสดงเป็นชิป
+const refs = computed(() => {
   const id = currentId.value
   if (!id) return []
-  const re = new RegExp(`\b${id.replace(/[-]/g, '\-')}\b`)
+  const re = new RegExp(`\\b${id.replace(/[-]/g, '\\-')}\\b`)
   const out = []
   for (const [otherId, hit] of idIndex.value) {
     if (otherId === id || hit.key === 'power') continue
     if (hit.row.cells.slice(1).some(c => re.test(c))) {
       const d = SHEETS[hit.key]
-      out.push({ id: otherId, name: hit.row.cells[d.titleCol ?? 1], color: d.color, icon: d.icon })
+      const c = hit.row.cells
+      out.push({
+        id: otherId, key: hit.key, record: !!d.record, name: c[d.titleCol ?? 1] || otherId,
+        sub: (d.subtitleCols || []).map(i => c[i]).filter(Boolean).join(' · '),
+        tag: c[(d.chipCols || [])[0]] || '', color: d.color, icon: d.icon
+      })
     }
   }
   return out
 })
+const backRefs = computed(() => refs.value.filter(r => !r.record))
+const recordGroups = computed(() => Object.entries(SHEETS)
+  .filter(([, d]) => d.record)
+  .map(([key, d]) => ({ key, label: d.label, icon: d.icon, color: d.color, items: refs.value.filter(r => r.key === key) }))
+  .filter(g => g.items.length))
 </script>
+
+<style scoped>
+.record-list { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.record-item + .record-item { border-top: 1px solid var(--line); }
+</style>

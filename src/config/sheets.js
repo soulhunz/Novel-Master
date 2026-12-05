@@ -85,6 +85,62 @@ export const SHEETS = {
     optional: true,
     expectHeader: /^monster\s*id/i
   },
+  // ---- บันทึกของตัวละคร (อ้างอิง Character ID) — แสดงในหน้ารายละเอียดตัวละครด้วย ----
+  battles: {
+    sheet: 'Battle_Records',
+    label: 'บันทึกการต่อสู้',
+    en: 'Battle Records',
+    icon: 'sports_kabaddi',
+    color: 'rose',
+    titleCol: 8,
+    subtitleCols: [9],
+    chipCols: [1, 10],
+    optional: true,
+    record: true,
+    expectHeader: /^battle\s*id/i
+  },
+  facts: {
+    sheet: 'Character_Facts',
+    label: 'ข้อเท็จจริงตัวละคร',
+    en: 'Character Facts',
+    icon: 'fact_check',
+    color: 'steel',
+    titleCol: 7,
+    subtitleCols: [9],
+    chipCols: [1, 6, 5],
+    groupCol: 6,
+    optional: true,
+    record: true,
+    expectHeader: /^fact\s*id/i
+  },
+  events: {
+    sheet: 'Character_Events',
+    label: 'เหตุการณ์ตัวละคร',
+    en: 'Character Events',
+    icon: 'event_note',
+    color: 'sage',
+    titleCol: 7,
+    subtitleCols: [8],
+    chipCols: [5, 6, 13],
+    groupCol: 6,
+    optional: true,
+    record: true,
+    expectHeader: /^event\s*id/i
+  },
+  conflicts: {
+    sheet: 'Canon_Conflicts',
+    label: 'ประเด็น Canon ที่รอแก้',
+    en: 'Canon Conflicts',
+    icon: 'report_problem',
+    color: 'ochre',
+    titleCol: 5,
+    subtitleCols: [6],
+    chipCols: [2, 9, 4],
+    groupCol: 9,
+    optional: true,
+    record: true,
+    expectHeader: /^issue\s*id/i
+  },
   links: {
     sheet: 'Cross_Links',
     label: 'ความเชื่อมโยง',
@@ -121,6 +177,6 @@ export const SHEETS = {
   }
 }
 
-// รูปแบบรหัสที่ใช้อ้างอิงข้ามตาราง เช่น ISL01-MC, LND01, RFT01, MON-001, RAC01, FAC03, SRC-TEC, TEC-001, GLB-FAC01
+// รูปแบบรหัสที่ใช้อ้างอิงข้ามตาราง เช่น B-001 (ศึก), CF-001 (ข้อเท็จจริง), EV-NV01-S1V1C03 (เหตุการณ์), CON-001, ISL01-MC, LND01, RFT01, MON-001, RAC01, FAC03, SRC-TEC, TEC-001, GLB-FAC01
 export const ID_PATTERN =
-  /\b(?:NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|(?:ISL|LND|RFT)\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC|MON)-\d{3})\b/g
+  /\b(?:NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|(?:ISL|LND|RFT)\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC|MON|CF|CON)-\d{3}|B-\d{3}|EV-NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?)\b/g
