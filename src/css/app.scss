@@ -50,6 +50,7 @@ body {
 .app-search .q-field__control { background: var(--surface-2) !important; border-radius: 8px; }
 .nav-active { background: var(--hover); color: var(--text) !important; font-weight: 600; }
 .nav-item { border-radius: 8px; margin: 1px 8px; }
+.nav-item .q-item__section--avatar { min-width: 0; padding-right: 14px; }
 
 // สีหมวดหมู่แบบหม่น (ใช้แทนสีสดของ Quasar)
 $muted: (

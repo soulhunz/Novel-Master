@@ -29,7 +29,7 @@
       <q-linear-progress v-if="state.loading" indeterminate color="accent" size="2px" />
     </q-header>
 
-    <q-drawer v-model="drawer" show-if-above bordered :width="250" class="app-drawer">
+    <q-drawer v-model="drawer" show-if-above bordered :width="256" class="app-drawer">
       <q-list padding>
         <q-item clickable to="/" exact class="nav-item" active-class="nav-active">
           <q-item-section avatar><q-icon name="dashboard" color="grey-6" /></q-item-section>
@@ -49,7 +49,7 @@
         <q-item clickable to="/novels" exact class="nav-item" active-class="nav-active">
           <q-item-section avatar><q-icon name="auto_stories" color="grey-6" /></q-item-section>
           <q-item-section>
-            <q-item-label>{{ novels.length ? 'นิยายทั้งหมด' : 'โครงเรื่อง' }}</q-item-label>
+            <q-item-label lines="1">{{ novels.length ? 'นิยายทั้งหมด' : 'โครงเรื่อง' }}</q-item-label>
             <q-item-label caption>Novels</q-item-label>
           </q-item-section>
           <q-item-section side><q-badge class="soft-badge" :label="novels.length" /></q-item-section>
@@ -63,7 +63,7 @@
         >
           <q-item-section avatar><q-icon :name="def.icon" :color="def.color" /></q-item-section>
           <q-item-section>
-            <q-item-label>{{ def.label }}</q-item-label>
+            <q-item-label lines="1">{{ def.label }}</q-item-label>
             <q-item-label caption>{{ def.en }}</q-item-label>
           </q-item-section>
           <q-item-section side v-if="counts[key] != null">
