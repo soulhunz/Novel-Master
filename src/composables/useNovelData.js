@@ -1,7 +1,7 @@
 import { reactive, computed } from 'vue'
 import { SHEETS } from '@/config/sheets'
 import { fetchSheetRaw, toTable, toSections } from '@/services/sheetService'
-import { driveImages } from '@/utils/image'
+import { setDriveImages } from '@/utils/image'
 import { uploadEnabled, listUploadedImages } from '@/services/uploadService'
 
 const CACHE_KEY = 'novel-master:cache:v1'
@@ -36,10 +36,7 @@ async function loadDriveImages () {
       if (!res.ok) return
       map = await res.json()
     }
-    if (map && !map.error) {
-      for (const k of Object.keys(driveImages)) delete driveImages[k]
-      Object.assign(driveImages, map)
-    }
+    if (map && !map.error) setDriveImages(map)
   } catch { /* ignore */ }
 }
 

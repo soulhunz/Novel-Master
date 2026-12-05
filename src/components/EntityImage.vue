@@ -1,7 +1,7 @@
 <template>
   <div class="entity-image" :style="{ width, aspectRatio: ratio }">
-    <q-img v-if="src && !failed" :key="attempt" :src="url" :ratio="ratioNum" fit="cover" class="fit"
-      referrerpolicy="no-referrer" no-spinner @error="onError" />
+    <img v-if="src && !failed" :key="attempt" :src="url" class="entity-image__img" :style="imgStyle"
+      referrerpolicy="no-referrer" draggable="false" alt="" @error="onError" @load="$emit('load', $event)">
     <div v-else class="entity-image__ph column flex-center">
       <q-icon :name="icon" :size="iconSize" />
       <div v-if="label" class="text-caption q-mt-xs">{{ label }}</div>
@@ -11,6 +11,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { splitFrame } from '@/utils/image'
 
 const props = defineProps({
   src: { type: String, default: '' },
@@ -18,33 +19,50 @@ const props = defineProps({
   ratio: { type: String, default: '3 / 4' },
   icon: { type: String, default: 'image' },
   iconSize: { type: String, default: '28px' },
-  label: { type: String, default: '' }
+  label: { type: String, default: '' },
+  // กรอบการแสดงผล { z, x, y } — ถ้าไม่ส่งมา ใช้ค่าจากท้าย src ("#f=z,x,y")
+  frame: { type: Object, default: null }
 })
+defineEmits(['load'])
 const failed = ref(false)
 const attempt = ref(0)
-watch(() => props.src, () => { failed.value = false; attempt.value = 0 })
+const parts = computed(() => splitFrame(props.src))
+watch(() => parts.value.url, () => { failed.value = false; attempt.value = 0 })
 
 // รูปที่เพิ่งอัปโหลดใน Drive อาจยังโหลดไม่ได้ทันที — ลองใหม่อีก 3 ครั้ง (2, 4, 8 วินาที)
 const url = computed(() => {
-  if (!attempt.value || props.src.startsWith('data:')) return props.src
-  return props.src + (props.src.includes('?') ? '&' : '?') + 'r=' + attempt.value
+  const u = parts.value.url
+  if (!attempt.value || u.startsWith('data:')) return u
+  return u + (u.includes('?') ? '&' : '?') + 'r=' + attempt.value
 })
 function onError () {
   if (attempt.value >= 3) { failed.value = true; return }
   const n = attempt.value + 1
   setTimeout(() => { attempt.value = n }, 1000 * 2 ** n)
 }
-const ratioNum = computed(() => {
-  const [a, b] = props.ratio.split('/').map(Number)
-  return b ? a / b : 1
+
+// object-position + scale รอบจุดเดียวกัน → จุดโฟกัส (x, y) อยู่กับที่ตอนซูม
+const imgStyle = computed(() => {
+  const f = props.frame || parts.value.frame
+  if (!f) return null
+  const pos = `${f.x}% ${f.y}%`
+  return { objectPosition: pos, transformOrigin: pos, transform: f.z !== 1 ? `scale(${f.z})` : null }
 })
 </script>
 
 <style scoped lang="scss">
 .entity-image {
+  position: relative;
   border-radius: 6px;
   overflow: hidden;
   flex: none;
+}
+.entity-image__img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
 }
 .entity-image__ph {
   width: 100%;

@@ -2,14 +2,14 @@
 export const UPLOAD_API_URL = import.meta.env.VITE_UPLOAD_API_URL || ''
 export const uploadEnabled = !!UPLOAD_API_URL
 // ต้องตรงกับ VERSION ใน apps-script/Code.gs — เพิ่มทั้งสองที่พร้อมกันเมื่อแก้ Apps Script
-export const EXPECTED_SCRIPT_VERSION = '1.5.0'
+export const EXPECTED_SCRIPT_VERSION = '1.6.0'
 
 const KEY_STORAGE = 'novel-master:upload-key'
 export const getUploadKey = () => { try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' } }
 export const setUploadKey = k => { try { k ? localStorage.setItem(KEY_STORAGE, k) : localStorage.removeItem(KEY_STORAGE) } catch { /* ignore */ } }
 
-// ย่อรูปฝั่งเบราว์เซอร์ก่อนส่ง (ด้านยาวสุด 1400px, JPEG 88%) เพื่อให้อัปโหลดเร็ว
-export async function resizeImage (file, maxSide = 1400, quality = 0.88) {
+// เก็บรูปขนาดเต็ม — ย่อเฉพาะรูปที่ด้านยาวเกิน 2560px (การซูม/ครอปเป็นแค่กรอบการแสดงผล ไม่ได้ตัดไฟล์จริง)
+export async function resizeImage (file, maxSide = 2560, quality = 0.92) {
   if (file.type === 'image/gif') return readAsDataUrl(file) // เก็บภาพเคลื่อนไหวไว้
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
@@ -34,10 +34,20 @@ function readAsDataUrl (file) {
 }
 
 // ใช้ Content-Type text/plain (ค่าเริ่มต้นของ string body) เพื่อเลี่ยง CORS preflight ของ Apps Script
-export async function uploadImage (id, dataUrl, key) {
+export async function uploadImage (id, dataUrl, key, frame = '') {
   const res = await fetch(UPLOAD_API_URL, {
     method: 'POST',
-    body: JSON.stringify({ key, id, data: dataUrl })
+    body: JSON.stringify({ key, id, data: dataUrl, frame })
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+}
+
+// เปลี่ยนเฉพาะกรอบการแสดงผลของรูปที่มีอยู่แล้ว (ต้องใช้ Apps Script 1.6.0 ขึ้นไป)
+export async function saveImageFrame (id, frame, key) {
+  const res = await fetch(UPLOAD_API_URL, {
+    method: 'POST',
+    body: JSON.stringify({ key, action: 'frame', id, frame })
   })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.json()
