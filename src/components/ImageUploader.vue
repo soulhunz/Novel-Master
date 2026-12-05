@@ -36,15 +36,19 @@ const input = ref(null)
 const busy = ref(false)
 const dragging = ref(false)
 
-function pick () { if (!busy.value) input.value?.click() }
+// ขอรหัสก่อนเปิดหน้าต่างเลือกไฟล์ — คนที่ไม่มีรหัสจะไม่ได้เลือกไฟล์เลย
+async function pick () {
+  if (busy.value) return
+  if (getUploadKey() || await askKey()) input.value?.click()
+}
 function onFile (e) { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }
 function onDrop (e) { dragging.value = false; const f = e.dataTransfer.files?.[0]; if (f) upload(f) }
 
-function askKey () {
+function askKey (wrong = false) {
   return new Promise(resolve => {
     $q.dialog({
-      title: 'รหัสอัปโหลด',
-      message: 'กรอก UPLOAD_KEY ที่ตั้งไว้ใน Apps Script (จำไว้ในเบราว์เซอร์นี้)',
+      title: 'ใส่รหัสเพื่ออัปโหลดรูป',
+      message: wrong ? 'รหัสไม่ถูกต้อง ลองใหม่อีกครั้ง' : 'เฉพาะผู้ที่มีรหัสเท่านั้นที่อัปโหลดรูปได้ (เบราว์เซอร์นี้จะจำรหัสไว้)',
       prompt: { model: '', type: 'password', isValid: v => !!v },
       cancel: true
     }).onOk(v => { setUploadKey(v); resolve(v) }).onCancel(() => resolve(null))
@@ -64,7 +68,7 @@ async function upload (file) {
     let res = await uploadImage(props.id, data, key)
     if (res.error === 'unauthorized') {
       setUploadKey('')
-      key = await askKey()
+      key = await askKey(true)
       if (!key) return
       res = await uploadImage(props.id, data, key)
     }
