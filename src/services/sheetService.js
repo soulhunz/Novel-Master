@@ -2,8 +2,9 @@ import Papa from 'papaparse'
 import { SHEET_ID } from '@/config/sheets'
 
 // ดึงข้อมูลแท็บเป็น CSV ผ่าน endpoint gviz (ชีตต้องแชร์แบบ Anyone with the link)
+// headers=1: บังคับให้หัวตารางมีแถวเดียว — ไม่งั้น gviz เดาเองและอาจรวมแถวข้อมูลแรกๆ เข้าไปในหัวตาราง
 export function sheetCsvUrl (sheetName) {
-  return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`
+  return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(sheetName)}`
 }
 
 export async function fetchSheetRaw (sheetName) {
