@@ -34,7 +34,7 @@
       <div v-else-if="!entries.length" class="notice">
         ยังไม่มีต้นฉบับของ <b>{{ info.volKey }}</b><br>
         <span class="text-caption">วางลิงก์ Google Docs ในคอลัมน์ "ลิงก์ต้นฉบับ (Doc)" ของแท็บ Plot_Outline หรือใส่ไฟล์ชื่อ
-          "{{ info.novel }} - {{ info.season }} เล่ม {{ info.volume }}" ในโฟลเดอร์ต้นฉบับ (ดูแท็บคู่มือในชีต)</span>
+          "{{ expectedName }}" ในโฟลเดอร์ต้นฉบับ (ดูแท็บคู่มือในชีต)</span>
       </div>
 
       <article v-else-if="current">
@@ -92,15 +92,27 @@ const { enabled, docs, loadDocList, loadDoc } = useManuscripts()
 
 const info = computed(() => parseKey(props.vol))
 const novel = computed(() => info.value && novels.value.find(n => n.id.toUpperCase() === info.value.novel))
-const outlineVol = computed(() => {
-  if (!novel.value) return null
-  const s = outlineOf(novel.value.id).find(x => x.key === info.value.season)
-  return s?.volumes.find(v => Number(v.key) === Number(info.value.volume)) || null
-})
+const outlineSeason = computed(() => novel.value && info.value?.season
+  ? outlineOf(novel.value.id).find(x => x.key === info.value.season) || null
+  : null)
+const outlineVol = computed(() => info.value?.volume
+  ? outlineSeason.value?.volumes.find(v => Number(v.key) === Number(info.value.volume)) || null
+  : null)
 const volLabel = computed(() => {
-  if (!info.value) return ''
+  const i = info.value
+  if (!i) return ''
+  if (!i.season) return 'ต้นฉบับทั้งเรื่อง'
+  if (!i.volume) {
+    const t = outlineSeason.value?.intro[0]?.cells[PL.title]
+    return `${i.season}${t ? ': ' + t : ''}`
+  }
   const t = outlineVol.value?.info?.cells[PL.title]
-  return `${info.value.season} · เล่ม ${info.value.volume}${t ? ': ' + t : ''}`
+  return `${i.season} · เล่ม ${i.volume}${t ? ': ' + t : ''}`
+})
+const expectedName = computed(() => {
+  const i = info.value
+  if (!i) return ''
+  return !i.season ? `${i.novel} - ชื่อเรื่อง` : !i.volume ? `${i.novel} - ${i.season}` : `${i.novel} - ${i.season} เล่ม ${i.volume}`
 })
 const outlineChTitle = n => outlineVol.value?.chapters.find(c => Number((c.cells[PL.chapter] || '').match(/\d+/)?.[0]) === n)?.cells[PL.title]
 

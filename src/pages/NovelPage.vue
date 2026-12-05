@@ -17,6 +17,8 @@
             <q-badge v-if="novel.cells[NV.status]" class="soft-badge" :label="novel.cells[NV.status]" />
           </div>
           <div class="text-body1"><LinkedText :text="novel.cells[NV.synopsis]" /></div>
+          <q-btn v-if="novelDocShown" outline dense no-caps size="sm" color="clay" icon="menu_book" class="q-mt-sm"
+            label="อ่านต้นฉบับ" :to="{ name: 'read', params: { vol: nk } }" />
           <div v-if="novel.cells[NV.world]" class="text-body2 q-mt-sm">
             <span class="field-label">โลก / เกาะหลัก:</span> <LinkedText :text="novel.cells[NV.world]" />
           </div>
@@ -50,6 +52,8 @@
 
           <!-- เนื้อหา -->
           <div class="col-12 col-md-9 reading">
+            <q-btn v-if="hasVolume(sk)" outline dense no-caps size="sm" color="clay" icon="menu_book" class="q-mb-md"
+              :label="`อ่านต้นฉบับ ${current.key}`" :to="{ name: 'read', params: { vol: sk } }" />
             <div v-for="r in current.intro" :key="'i' + r.cells.join()" class="q-mb-lg">
               <div class="text-h6 q-mb-xs">{{ r.cells[PL.title] || `เรื่องย่อ ${current.key}` }}</div>
               <PlotBody :row="r" :headers="plotHeaders" />
@@ -93,7 +97,7 @@ import EntityImage from '@/components/EntityImage.vue'
 import NovelSetupHelp from '@/components/NovelSetupHelp.vue'
 import PlotBody from '@/components/PlotBody.vue'
 import { useManuscripts } from '@/composables/useManuscripts'
-import { volumeKey } from '@/utils/chapters'
+import { volumeKey, seasonKey, novelKey } from '@/utils/chapters'
 
 const props = defineProps({ id: { type: String, required: true } })
 const { state, tables } = useNovelData()
@@ -111,9 +115,16 @@ const volLabel = v => {
   if (v.key === '-') return t || 'ไม่ระบุเล่ม'
   return `เล่ม ${v.key}${t ? ': ' + t : ''}`
 }
-const { hasVolume, hasChapter, loadDocList } = useManuscripts()
+const { docs, hasVolume, hasChapter, loadDocList } = useManuscripts()
 onMounted(() => loadDocList())
 const vk = v => volumeKey(novel.value?.id, current.value.key, v.key)
+const sk = computed(() => seasonKey(novel.value?.id, current.value.key))
+const nk = computed(() => novelKey(novel.value?.id))
+// ไฟล์ทั้งเรื่อง (ชื่อ "NV00 - …") — ซ่อนถ้าเป็นไฟล์เดียวกับที่ลิงก์ไว้ในซีซัน/เล่มแล้ว
+const novelDocShown = computed(() => {
+  const d = nk.value && docs[nk.value]
+  return !!d && !Object.entries(docs).some(([k, x]) => k.startsWith(nk.value + '-') && x.id === d.id)
+})
 const chNum = c => { const m = (c.cells[PL.chapter] || '').match(/\d+/); return m ? Number(m[0]) : null }
 const chAnchor = (v, c) => `c-${v.key}-${c.cells[PL.chapter]}`
 const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

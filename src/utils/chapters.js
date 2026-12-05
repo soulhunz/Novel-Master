@@ -6,10 +6,25 @@ export function volumeKey (novelId, season, volume) {
   const n = num(novelId); const s = num(season); const v = num(volume)
   return n == null || s == null || v == null ? null : `NV${pad2(n)}-S${s}V${v}`
 }
+// ต้นฉบับทั้งซีซัน (NV00-S0) / ทั้งเรื่อง (NV00)
+export function seasonKey (novelId, season) {
+  const n = num(novelId); const s = num(season)
+  return n == null || s == null ? null : `NV${pad2(n)}-S${s}`
+}
+export function novelKey (novelId) {
+  const n = num(novelId)
+  return n == null ? null : `NV${pad2(n)}`
+}
 export const chapterKey = (volKey, ch) => `${volKey}C${pad2(ch)}`
+// volKey = คีย์ของไฟล์ทั้งก้อน (ไม่รวมตอน) — season/volume เป็น null ได้
 export function parseKey (key) {
-  const m = String(key).toUpperCase().match(/^NV(\d+)-S(\d+)V(\d+)(?:C(\d+))?$/)
-  return m && { novel: `NV${pad2(m[1])}`, season: `SS${Number(m[2])}`, volume: String(Number(m[3])), volKey: `NV${pad2(m[1])}-S${Number(m[2])}V${Number(m[3])}`, chapter: m[4] ? Number(m[4]) : null }
+  const m = String(key).toUpperCase().match(/^NV(\d+)(?:-S(\d+)(?:V(\d+)(?:C(\d+))?)?)?$/)
+  if (!m) return null
+  const novel = `NV${pad2(m[1])}`
+  const season = m[2] != null ? `SS${Number(m[2])}` : null
+  const volume = m[3] != null ? String(Number(m[3])) : null
+  const volKey = novel + (season ? `-S${Number(m[2])}` : '') + (volume ? `V${volume}` : '')
+  return { novel, season, volume, volKey, chapter: m[4] ? Number(m[4]) : null }
 }
 
 const thaiDigits = s => String(s).replace(/[๐-๙]/g, d => '๐๑๒๓๔๕๖๗๘๙'.indexOf(d))

@@ -2,7 +2,7 @@
 export const UPLOAD_API_URL = import.meta.env.VITE_UPLOAD_API_URL || ''
 export const uploadEnabled = !!UPLOAD_API_URL
 // ต้องตรงกับ VERSION ใน apps-script/Code.gs — เพิ่มทั้งสองที่พร้อมกันเมื่อแก้ Apps Script
-export const EXPECTED_SCRIPT_VERSION = '1.4.0'
+export const EXPECTED_SCRIPT_VERSION = '1.5.0'
 
 const KEY_STORAGE = 'novel-master:upload-key'
 export const getUploadKey = () => { try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' } }
