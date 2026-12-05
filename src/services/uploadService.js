@@ -1,6 +1,8 @@
 // อัปโหลดรูปผ่าน Google Apps Script (ดู apps-script/Code.gs)
 export const UPLOAD_API_URL = import.meta.env.VITE_UPLOAD_API_URL || ''
 export const uploadEnabled = !!UPLOAD_API_URL
+// ต้องตรงกับ VERSION ใน apps-script/Code.gs — เพิ่มทั้งสองที่พร้อมกันเมื่อแก้ Apps Script
+export const EXPECTED_SCRIPT_VERSION = '1.4.0'
 
 const KEY_STORAGE = 'novel-master:upload-key'
 export const getUploadKey = () => { try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' } }
@@ -45,4 +47,14 @@ export async function listUploadedImages () {
   const res = await fetch(`${UPLOAD_API_URL}?action=list`, { cache: 'no-store' })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.json()
+}
+
+// เวอร์ชันของ Apps Script ที่ deploy อยู่ (สคริปต์เก่ากว่า 1.4.0 ไม่มี action นี้ → null)
+export async function fetchScriptVersion () {
+  if (!UPLOAD_API_URL) return null
+  try {
+    const res = await fetch(`${UPLOAD_API_URL}?action=version`, { cache: 'no-store' })
+    const data = await res.json()
+    return data?.version || null
+  } catch { return null }
 }

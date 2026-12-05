@@ -73,6 +73,13 @@
       </q-list>
       <div class="q-pa-md text-caption" style="color: var(--text-2)" v-if="state.loadedAt">
         อัปเดตล่าสุด {{ new Date(state.loadedAt).toLocaleString('th-TH') }}
+        <div v-if="uploadEnabled" class="q-mt-xs">
+          Apps Script v{{ scriptVersion || '?' }}
+          <span v-if="scriptOutdated" class="text-warning">
+            — ยังไม่ได้ deploy v{{ EXPECTED_SCRIPT_VERSION }}
+            <q-tooltip>วางโค้ดใหม่จาก apps-script/Code.gs แล้ว Deploy → Manage deployments → ✎ → New version</q-tooltip>
+          </span>
+        </div>
       </div>
     </q-drawer>
 
@@ -96,6 +103,7 @@ import { SHEETS, SHEET_ID } from '@/config/sheets'
 import { useNovelData } from '@/composables/useNovelData'
 import DetailDialog from '@/components/DetailDialog.vue'
 import { useManuscripts } from '@/composables/useManuscripts'
+import { uploadEnabled, fetchScriptVersion, EXPECTED_SCRIPT_VERSION } from '@/services/uploadService'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -133,7 +141,11 @@ async function refresh () {
   if (!state.error) $q.notify({ type: 'positive', message: 'อัปเดตข้อมูลจาก Google Sheet แล้ว', timeout: 1500 })
 }
 
+const scriptVersion = ref(null)
+const verNum = v => (v || '0').split('.').reduce((a, n) => a * 1000 + Number(n || 0), 0)
+const scriptOutdated = computed(() => verNum(scriptVersion.value) < verNum(EXPECTED_SCRIPT_VERSION))
 onMounted(() => {
+  fetchScriptVersion().then(v => { scriptVersion.value = v })
   try {
     localStorage.removeItem('novel-master:theme') // ล้างค่าธีมเก่า (Dim/Warm)
     $q.dark.set(localStorage.getItem(MODE_KEY) !== 'light')
