@@ -72,6 +72,19 @@ export const SHEETS = {
     chipCols: [2, 7],
     groupCol: 2
   },
+  monsters: {
+    sheet: 'Monsters',
+    label: 'มอนสเตอร์',
+    en: 'Monsters',
+    icon: 'pest_control',
+    color: 'rose',
+    titleCol: 1,
+    subtitleCols: [6],
+    chipCols: [2, 3],
+    groupCol: 2,
+    optional: true,
+    expectHeader: /^monster\s*id/i
+  },
   links: {
     sheet: 'Cross_Links',
     label: 'ความเชื่อมโยง',
@@ -108,6 +121,6 @@ export const SHEETS = {
   }
 }
 
-// รูปแบบรหัสที่ใช้อ้างอิงข้ามตาราง เช่น ISL01-MC, RAC01, FAC03, SRC-TEC, TEC-001, GLB-FAC01
+// รูปแบบรหัสที่ใช้อ้างอิงข้ามตาราง เช่น ISL01-MC, LND01, RFT01, MON-001, RAC01, FAC03, SRC-TEC, TEC-001, GLB-FAC01
 export const ID_PATTERN =
-  /\b(?:NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|ISL\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC)-\d{3})\b/g
+  /\b(?:NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|(?:ISL|LND|RFT)\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC|MON)-\d{3})\b/g

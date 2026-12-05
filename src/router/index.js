@@ -24,6 +24,7 @@ export default createRouter({
         list('characters'),
         list('races'),
         list('factions'),
+        list('monsters'),
         { path: 'links', name: 'links', component: () => import('@/pages/LinksPage.vue') },
         { path: 'skills', name: 'skills', component: () => import('@/pages/SkillsPage.vue') },
         { path: 'timeline', name: 'timeline', component: () => import('@/pages/TimelinePage.vue') },

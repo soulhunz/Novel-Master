@@ -22,6 +22,7 @@ npm run build    # ไฟล์ static อยู่ใน dist/
 | Characters | ตัวละคร |
 | Races | เผ่าพันธุ์ |
 | Factions | ขั้วอำนาจ / องค์กร |
+| Monsters *(เสริม)* | มอนสเตอร์ (รหัส MON-001) |
 | Cross_Links | ความเชื่อมโยง |
 | Skills | สกิล (ตาราง + ตัวกรอง) |
 | Plot_Timeline | ไทม์ไลน์ |
