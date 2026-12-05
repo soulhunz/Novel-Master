@@ -1,7 +1,8 @@
 import { reactive } from 'vue'
 
 // คอลัมน์รูปภาพ: ถ้าในชีตมีหัวคอลัมน์ที่มีคำว่า "รูป" หรือ "Image" จะถูกใช้เป็นรูปของแถวนั้นอัตโนมัติ
-const IMAGE_HEADER = /(รูป|image|img|picture|portrait)/i
+// ("รูป" ต้องไม่ใช่ส่วนของคำอื่น เช่น "รูปแบบการต่อสู้", "รูปร่าง")
+const IMAGE_HEADER = /(รูป(?!แบบ|ร่าง|ทรง|การณ์|ธรรม|พรรณ)|\b(?:image|img|picture|portrait|photo)\b)/i
 
 export function findImageCol (headers = []) {
   return headers.findIndex(h => IMAGE_HEADER.test(h.full || h.th || ''))
@@ -13,7 +14,8 @@ export function normalizeImageUrl (url = '') {
   if (!u) return ''
   const m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/)
   if (m) return driveImageUrl(m[1])
-  return u
+  // ช่องที่ไม่ใช่ลิงก์รูป (ข้อความทั่วไป) → ไม่ใช้ เพื่อให้ไปใช้รูปจาก Drive แทน
+  return /^(?:https?:|data:image\/)/i.test(u) ? u : ''
 }
 
 // รูปจากโฟลเดอร์ Google Drive ที่ตั้งชื่อไฟล์เป็นรหัส: { "ISL01-MC": "<fileId>" }
