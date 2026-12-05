@@ -93,7 +93,7 @@ const { enabled, docs, loadDocList, loadDoc } = useManuscripts()
 const info = computed(() => parseKey(props.vol))
 const novel = computed(() => info.value && novels.value.find(n => n.id.toUpperCase() === info.value.novel))
 const outlineSeason = computed(() => novel.value && info.value?.season
-  ? outlineOf(novel.value.id).find(x => x.key === info.value.season) || null
+  ? outlineOf(novel.value.id).find(x => Number(x.key.match(/\d+/)?.[0]) === Number(info.value.season.slice(2))) || null
   : null)
 const outlineVol = computed(() => info.value?.volume
   ? outlineSeason.value?.volumes.find(v => Number(v.key) === Number(info.value.volume)) || null
