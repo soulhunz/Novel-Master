@@ -1,7 +1,7 @@
-import { reactive, computed } from 'vue'
+import { reactive, computed, watch } from 'vue'
 import { SHEETS } from '@/config/sheets'
 import { fetchSheetRaw, toTable, toSections } from '@/services/sheetService'
-import { setDriveImages } from '@/utils/image'
+import { setDriveImages, setSheetImages } from '@/utils/image'
 import { uploadEnabled, listUploadedImages } from '@/services/uploadService'
 
 const CACHE_KEY = 'novel-master:cache:v1'
@@ -91,6 +91,9 @@ const tables = computed(() => {
 })
 
 const powerSections = computed(() => toSections(state.raw.power || []))
+
+// รูปหลายร่างจากแท็บ Character_Images
+watch(() => tables.value.images, t => setSheetImages(t), { immediate: true })
 
 // ดัชนีรหัส → { key, row } ใช้สำหรับคลิกลิงก์ข้ามตาราง
 const idIndex = computed(() => {

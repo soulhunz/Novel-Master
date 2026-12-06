@@ -2,7 +2,7 @@
 export const UPLOAD_API_URL = import.meta.env.VITE_UPLOAD_API_URL || ''
 export const uploadEnabled = !!UPLOAD_API_URL
 // ต้องตรงกับ VERSION ใน apps-script/Code.gs — เพิ่มทั้งสองที่พร้อมกันเมื่อแก้ Apps Script
-export const EXPECTED_SCRIPT_VERSION = '1.6.0'
+export const EXPECTED_SCRIPT_VERSION = '1.7.0'
 
 const KEY_STORAGE = 'novel-master:upload-key'
 export const getUploadKey = () => { try { return localStorage.getItem(KEY_STORAGE) || '' } catch { return '' } }
@@ -34,24 +34,20 @@ function readAsDataUrl (file) {
 }
 
 // ใช้ Content-Type text/plain (ค่าเริ่มต้นของ string body) เพื่อเลี่ยง CORS preflight ของ Apps Script
-export async function uploadImage (id, dataUrl, key, frame = '') {
-  const res = await fetch(UPLOAD_API_URL, {
-    method: 'POST',
-    body: JSON.stringify({ key, id, data: dataUrl, frame })
-  })
+async function post (body) {
+  const res = await fetch(UPLOAD_API_URL, { method: 'POST', body: JSON.stringify(body) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.json()
 }
 
-// เปลี่ยนเฉพาะกรอบการแสดงผลของรูปที่มีอยู่แล้ว (ต้องใช้ Apps Script 1.6.0 ขึ้นไป)
-export async function saveImageFrame (id, frame, key) {
-  const res = await fetch(UPLOAD_API_URL, {
-    method: 'POST',
-    body: JSON.stringify({ key, action: 'frame', id, frame })
-  })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.json()
-}
+// variant = ชื่อร่าง ('' = รูปหลัก) — ร่างต้องใช้ Apps Script 1.7.0 ขึ้นไป
+export const uploadImage = (id, dataUrl, key, frame = '', variant = '') => post({ key, id, data: dataUrl, frame, variant })
+
+// เปลี่ยนเฉพาะกรอบการแสดงผลของรูปที่มีอยู่แล้ว (Apps Script 1.6.0 ขึ้นไป)
+export const saveImageFrame = (id, frame, key, variant = '') => post({ key, action: 'frame', id, frame, variant })
+
+// ลบรูปร่างเสริม (ย้ายลงถังขยะ Drive)
+export const deleteImageVariant = (id, variant, key) => post({ key, action: 'delete', id, variant })
 
 export async function listUploadedImages () {
   const res = await fetch(`${UPLOAD_API_URL}?action=list`, { cache: 'no-store' })

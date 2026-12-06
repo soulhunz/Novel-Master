@@ -51,7 +51,17 @@ export const SHEETS = {
     chipCols: [3, 2],
     groupCol: 3,
     // ข้อมูลตัวตนที่แสดงข้างรูปในหน้ารายละเอียด: บทบาท, เกาะต้นทาง, เผ่าพันธุ์/อายุ/เพศ, จุดเด่นภายนอก, นิสัยหลัก
-    profileCols: [3, 2, 4, 5, 6]
+    profileCols: [3, 2, 4, 5, 6],
+    // จัดกลุ่มคอลัมน์ในหน้ารายละเอียดตามชื่อหัวคอลัมน์ (คอลัมน์ที่ไม่เข้ากลุ่มใดแสดงด้านบน)
+    sections: [
+      { title: 'การต่อสู้', icon: 'sports_kabaddi', match: /การต่อสู้|combat|ชนะใคร|แพ้ใคร|defeated|lost to|battle|การปะทะ/i },
+      {
+        title: 'ลักษณะภายนอก / การออกแบบ',
+        icon: 'palette',
+        match: /โครงหน้า|สีผม|ทรงผม|ดวงตา|สีตา|สีผิว|รูปร่าง|^หู|เขา \/ นอ|ปีก|รอยแผล|เครื่องแต่งกาย|เครื่องประดับ|อาวุธ \/ สิ่งของ|silhouette|ชุดสี|สีหน้า|ท่าทาง|ลิงก์ภาพ|สิ่งที่เห็นจากภาพ|ความตรงกับ canon|สถานะการออกแบบ/i
+      },
+      { title: 'สถานะ / แหล่งข้อมูล', icon: 'fact_check', match: /บทที่เกี่ยวข้อง|plot ids|ประเด็น canon|character status|แหล่งข้อมูล|appearance status|status notes/i, collapsed: true }
+    ]
   },
   races: {
     sheet: 'Races',
@@ -144,6 +154,47 @@ export const SHEETS = {
     record: true,
     expectHeader: /^issue\s*id/i
   },
+  // ---- รูปหลายร่าง (แสดงในหน้าตัวละคร ไม่มีเมนูของตัวเอง) ----
+  images: {
+    sheet: 'Character_Images',
+    label: 'รูปตัวละคร',
+    en: 'Character Images',
+    icon: 'photo_library',
+    color: 'clay',
+    titleCol: 2,
+    subtitleCols: [6],
+    chipCols: [1],
+    optional: true,
+    hidden: true,
+    expectHeader: /^image\s*id/i
+  },
+  // ---- ฉบับร่าง (ยังไม่เป็น Canon) ----
+  draftDragon: {
+    sheet: 'Draft_Dragon_History',
+    label: 'ร่าง: ประวัติมังกร',
+    en: 'Draft · Dragon History',
+    icon: 'edit_note',
+    color: 'plum',
+    titleCol: 2,
+    subtitleCols: [3],
+    chipCols: [1, 7],
+    groupCol: 1,
+    optional: true,
+    expectHeader: /^draft\s*id/i
+  },
+  draftStory01: {
+    sheet: 'Draft_Story_01',
+    label: 'ร่าง: Story 01',
+    en: 'Draft · Story 01',
+    icon: 'edit_note',
+    color: 'plum',
+    titleCol: 2,
+    subtitleCols: [3],
+    chipCols: [1, 5],
+    groupCol: 1,
+    optional: true,
+    expectHeader: /^draft\s*id/i
+  },
   links: {
     sheet: 'Cross_Links',
     label: 'ความเชื่อมโยง',
@@ -182,4 +233,4 @@ export const SHEETS = {
 
 // รูปแบบรหัสที่ใช้อ้างอิงข้ามตาราง เช่น B-001 (ศึก), CF-001 (ข้อเท็จจริง), EV-NV01-S1V1C03 (เหตุการณ์), CON-001, ISL01-MC, LND01, RFT01, MON-001, RAC01, FAC03, SRC-TEC, TEC-001, GLB-FAC01
 export const ID_PATTERN =
-  /\b(?:NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|(?:ISL|LND|RFT)\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC|MON|CF|CON)-\d{3}|B-\d{3}|EV-NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?)\b/g
+  /\b(?:NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|(?:ISL|LND|RFT)\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC|MON|CF|CON|IMG)-\d{3}|B-\d{3}|DH-\d{3}|S\d{2}-\d{3}|(?:[A-Z]{2}\d{2}|DH)-CHAR\d{2}|EV-NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?)\b/g
