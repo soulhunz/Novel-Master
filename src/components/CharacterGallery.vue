@@ -2,8 +2,8 @@
   <div class="char-gallery">
     <!-- รูปที่เลือก: รูปหลัก/ร่างใน Drive แก้ได้ · รูปจากแท็บ Character_Images แก้ที่ชีต -->
     <ImageUploader v-if="current.slot !== null" ref="uploader" :key="id + '|' + current.key" :id="id"
-      :src="current.src" :icon="icon" :variant="current.slot" :frame="current.frame" @saved="onSaved" />
-    <EntityImage v-else :src="current.src" :icon="icon" width="200px" icon-size="48px" />
+      :src="current.src" :icon="icon" :variant="current.slot" :frame="current.frame" :caption="caption" @saved="onSaved" />
+    <EntityImage v-else :src="current.src" :icon="icon" width="200px" icon-size="48px" zoomable :caption="caption" />
 
     <div class="gallery-caption">
       <span class="text-weight-medium">{{ current.name }}</span>
@@ -56,6 +56,7 @@ watch(items, list => {
   }
 }, { immediate: true })
 const current = computed(() => items.value.find(i => i.key === selected.value) || items.value[0])
+const caption = computed(() => `${props.id} · ${current.value.name}`)
 
 function addVariant () {
   $q.dialog({

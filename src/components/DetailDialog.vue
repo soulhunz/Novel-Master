@@ -17,7 +17,7 @@
           <div class="profile-img">
             <!-- หน้าเว็บเป็นแบบอ่านอย่างเดียว ยกเว้นการอัปโหลดรูปตัวละคร -->
             <CharacterGallery v-if="entry.key === 'characters'" :id="entry.row.id" :icon="def.icon" />
-            <EntityImage v-else :src="image" :icon="def.icon" width="200px" icon-size="48px" label="พื้นที่สำหรับรูป" />
+            <EntityImage v-else :src="image" :icon="def.icon" width="200px" icon-size="48px" label="พื้นที่สำหรับรูป" zoomable :caption="title" />
           </div>
           <div class="col profile-info">
             <div class="profile-name">{{ title }}</div>

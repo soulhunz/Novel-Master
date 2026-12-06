@@ -99,6 +99,12 @@ export function driveImageUrl (fileId) {
   return `https://lh3.googleusercontent.com/d/${fileId}=w1200`
 }
 
+// รูปขนาดเต็ม (ไม่ตัดกรอบ) สำหรับดูรูปเต็ม — lh3 "=s0" = ไฟล์ขนาดจริง
+export function fullImageUrl (src = '') {
+  const { url } = splitFrame(src)
+  return url.replace(/^(https:\/\/lh3\.googleusercontent\.com\/d\/[^=?#]+)=w\d+$/, '$1=s0')
+}
+
 // ลำดับความสำคัญ: ลิงก์ในคอลัมน์รูปของชีต → ไฟล์ใน Drive ที่ชื่อตรงกับรหัส
 export function rowImage (row, headers) {
   const i = findImageCol(headers)

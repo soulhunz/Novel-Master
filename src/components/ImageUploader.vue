@@ -1,19 +1,33 @@
 <template>
-  <div class="image-uploader">
-    <EntityImage :src="src" :icon="icon" :width="width" icon-size="48px"
-      :label="uploadEnabled ? 'คลิกหรือลากรูปมาวาง' : 'พื้นที่สำหรับรูป'" />
-    <div
-      v-if="uploadEnabled"
-      class="image-uploader__overlay" :class="{ dragging, busy }"
-      @click="pick()" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="onDrop"
-    >
+  <div class="image-uploader" @dragover.prevent="uploadEnabled && (dragging = true)" @dragleave="dragging = false" @drop.prevent="onDrop">
+    <!-- คลิกรูป = ดูรูปเต็ม · คลิกช่องว่าง = อัปโหลด (เฉพาะเมื่อเปิดการอัปโหลด) -->
+    <EntityImage ref="img" :src="src" :icon="icon" :width="width" icon-size="48px" zoomable :caption="caption"
+      :label="uploadEnabled ? 'คลิกหรือลากรูปมาวาง' : 'พื้นที่สำหรับรูป'" @empty-click="uploadEnabled && pick()" />
+
+    <div class="image-uploader__tools">
+      <q-btn v-if="src" round dense unelevated size="sm" icon="open_in_full" class="tool-btn" @click.stop="img?.openFull()">
+        <q-tooltip>ดูรูปเต็ม</q-tooltip>
+      </q-btn>
+      <q-btn v-if="uploadEnabled" round dense unelevated size="sm" icon="edit" class="tool-btn" :disable="busy">
+        <q-tooltip>แก้ไขรูป</q-tooltip>
+        <q-menu auto-close anchor="bottom right" self="top right">
+          <q-list dense style="min-width: 170px">
+            <q-item clickable @click="pick()">
+              <q-item-section avatar><q-icon name="photo_camera" /></q-item-section>
+              <q-item-section>{{ src ? 'เปลี่ยนรูป' : 'อัปโหลดรูป' }}</q-item-section>
+            </q-item>
+            <q-item v-if="src" clickable @click="editFrame">
+              <q-item-section avatar><q-icon name="crop" /></q-item-section>
+              <q-item-section>ปรับตำแหน่ง / ซูม</q-item-section>
+            </q-item>
+          </q-list>
+        </q-menu>
+      </q-btn>
+    </div>
+
+    <div v-if="dragging || busy" class="image-uploader__overlay">
       <q-spinner v-if="busy" size="36px" />
-      <div v-else class="column items-center q-gutter-sm">
-        <q-btn unelevated dense no-caps size="sm" color="dark" icon="photo_camera"
-          :label="src ? 'เปลี่ยนรูป' : 'อัปโหลดรูป'" @click.stop="pick()" />
-        <q-btn v-if="src" unelevated dense no-caps size="sm" color="dark" icon="crop"
-          label="ปรับตำแหน่ง" @click.stop="editFrame" />
-      </div>
+      <div v-else class="column items-center"><q-icon name="file_upload" size="32px" />วางรูปที่นี่</div>
     </div>
     <input ref="input" type="file" accept="image/*" hidden @change="onFile" />
 
@@ -37,12 +51,14 @@ const props = defineProps({
   width: { type: String, default: '200px' },
   // ชื่อร่าง ('' = รูปหลัก) และกรอบปัจจุบันของรูปนี้
   variant: { type: String, default: '' },
-  frame: { type: String, default: '' }
+  frame: { type: String, default: '' },
+  caption: { type: String, default: '' }
 })
 const emit = defineEmits(['saved'])
 
 const $q = useQuasar()
 const input = ref(null)
+const img = ref(null)
 const busy = ref(false)
 const dragging = ref(false)
 // mode: 'upload' = รูปใหม่ (ยังไม่ส่ง) / 'frame' = ปรับกรอบรูปเดิม ; variant = ร่างที่กำลังทำ
@@ -80,6 +96,7 @@ function onFile (e) { const f = e.target.files?.[0]; e.target.value = ''; if (f)
 async function onDrop (e) {
   dragging.value = false
   const f = e.dataTransfer.files?.[0]
+  if (!uploadEnabled || busy.value) return
   target = props.variant
   if (f && await ensureKey()) prepare(f)
 }
@@ -166,11 +183,17 @@ defineExpose({ pick, withKey })
 
 <style scoped lang="scss">
 .image-uploader { position: relative; display: inline-block; }
+.image-uploader__tools {
+  position: absolute; top: 6px; right: 6px; display: flex; gap: 4px;
+}
+.tool-btn {
+  color: #fff; background: rgba(0, 0, 0, .55);
+  opacity: .75; transition: opacity .15s;
+  &:hover { opacity: 1; }
+}
 .image-uploader__overlay {
-  position: absolute; inset: 0; border-radius: 6px; cursor: pointer;
+  position: absolute; inset: 0; border-radius: 6px; pointer-events: none;
   display: flex; align-items: center; justify-content: center;
-  color: #fff; background: rgba(0, 0, 0, .45);
-  opacity: 0; transition: opacity .15s;
-  &:hover, &.dragging, &.busy { opacity: 1; }
+  color: #fff; background: rgba(0, 0, 0, .55); border: 2px dashed rgba(255, 255, 255, .6);
 }
 </style>

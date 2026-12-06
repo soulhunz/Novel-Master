@@ -1,17 +1,19 @@
 <template>
-  <div class="entity-image" :style="{ width, aspectRatio: ratio }">
+  <div class="entity-image" :class="{ zoomable: canZoom }" :style="{ width, aspectRatio: ratio }" @click="onClick">
     <img v-if="src && !failed" :key="attempt" :src="url" class="entity-image__img" :style="imgStyle"
-      referrerpolicy="no-referrer" draggable="false" alt="" @error="onError" @load="$emit('load', $event)">
+      referrerpolicy="no-referrer" draggable="false" alt="" @error="onError" @load="emit('load', $event)">
     <div v-else class="entity-image__ph column flex-center">
       <q-icon :name="icon" :size="iconSize" />
       <div v-if="label" class="text-caption q-mt-xs">{{ label }}</div>
     </div>
+    <ImageLightbox v-if="zoomable" v-model="lightbox" :src="src" :caption="caption" />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { splitFrame } from '@/utils/image'
+import ImageLightbox from './ImageLightbox.vue'
 
 const props = defineProps({
   src: { type: String, default: '' },
@@ -21,9 +23,12 @@ const props = defineProps({
   iconSize: { type: String, default: '28px' },
   label: { type: String, default: '' },
   // กรอบการแสดงผล { z, x, y } — ถ้าไม่ส่งมา ใช้ค่าจากท้าย src ("#f=z,x,y")
-  frame: { type: Object, default: null }
+  frame: { type: Object, default: null },
+  // คลิกเพื่อดูรูปเต็ม
+  zoomable: { type: Boolean, default: false },
+  caption: { type: String, default: '' }
 })
-defineEmits(['load'])
+const emit = defineEmits(['load', 'empty-click'])
 const failed = ref(false)
 const attempt = ref(0)
 const parts = computed(() => splitFrame(props.src))
@@ -35,6 +40,14 @@ const url = computed(() => {
   if (!attempt.value || u.startsWith('data:')) return u
   return u + (u.includes('?') ? '&' : '?') + 'r=' + attempt.value
 })
+const lightbox = ref(false)
+const canZoom = computed(() => props.zoomable && !!props.src && !failed.value)
+function onClick () {
+  if (canZoom.value) lightbox.value = true
+  else if (!props.src || failed.value) emit('empty-click')
+}
+defineExpose({ openFull: () => { if (canZoom.value) lightbox.value = true } })
+
 function onError () {
   if (attempt.value >= 3) { failed.value = true; return }
   const n = attempt.value + 1
@@ -56,6 +69,7 @@ const imgStyle = computed(() => {
   border-radius: 6px;
   overflow: hidden;
   flex: none;
+  &.zoomable { cursor: zoom-in; }
 }
 .entity-image__img {
   position: absolute; inset: 0;
