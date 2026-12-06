@@ -12,12 +12,28 @@
       </q-card-section>
 
       <q-card-section class="scroll" style="max-height: 72vh">
-        <div v-if="entry.key !== 'power'" class="row justify-center q-mb-md">
-          <!-- หน้าเว็บเป็นแบบอ่านอย่างเดียว ยกเว้นการอัปโหลดรูปตัวละคร -->
-          <ImageUploader v-if="entry.key === 'characters'" :key="entry.row.id" :id="entry.row.id" :src="image" :icon="def.icon" />
-          <EntityImage v-else :src="image" :icon="def.icon" width="200px" icon-size="48px" label="พื้นที่สำหรับรูป" />
+        <!-- โปรไฟล์: รูป + ตัวตนสรุปจากคอลัมน์ในชีต (def.profileCols) -->
+        <div v-if="entry.key !== 'power'" class="profile row no-wrap q-mb-md" :class="{ stacked: $q.screen.lt.sm }">
+          <div class="profile-img">
+            <!-- หน้าเว็บเป็นแบบอ่านอย่างเดียว ยกเว้นการอัปโหลดรูปตัวละคร -->
+            <ImageUploader v-if="entry.key === 'characters'" :key="entry.row.id" :id="entry.row.id" :src="image" :icon="def.icon" />
+            <EntityImage v-else :src="image" :icon="def.icon" width="200px" icon-size="48px" label="พื้นที่สำหรับรูป" />
+          </div>
+          <div class="col profile-info">
+            <div class="profile-name">{{ title }}</div>
+            <div class="field-label q-mb-sm">{{ entry.row.id }}</div>
+            <div v-for="p in profile" :key="p.label" class="profile-row">
+              <div class="field-label">{{ p.label }}</div>
+              <div class="text-body2"><LinkedText :text="p.value" /></div>
+            </div>
+            <div v-if="recordGroups.length" class="q-gutter-xs q-mt-sm">
+              <q-chip v-for="g in recordGroups" :key="g.key" dense outline :color="g.color" :icon="g.icon" class="q-ml-none">
+                {{ g.label }} {{ g.items.length }}
+              </q-chip>
+            </div>
+          </div>
         </div>
-        <div v-for="(h, i) in headers" :key="i" v-show="entry.row.cells[i] && i !== imageCol" class="q-mb-md">
+        <div v-for="(h, i) in headers" :key="i" v-show="entry.row.cells[i] && !hiddenCols.has(i)" class="q-mb-md">
           <div class="field-label">{{ h.th }}<span v-if="h.en"> · {{ h.en }}</span></div>
           <div class="text-body1">
             <LinkedText :text="entry.row.cells[i]" />
@@ -115,6 +131,27 @@ const refs = computed(() => {
   return out
 })
 const backRefs = computed(() => refs.value.filter(r => !r.record))
+
+// คอลัมน์ที่สรุปไว้ในส่วนโปรไฟล์ — "เผ่าพันธุ์ / อายุ / เพศ" + "มนุษย์ (RAC01) / 20 / ชาย" แยกเป็นทีละช่อง
+const profileCols = computed(() => entry.value?.key === 'power' ? [] : (def.value.profileCols || def.value.chipCols || []))
+const profile = computed(() => {
+  const cells = entry.value?.row.cells || []
+  const out = []
+  for (const i of profileCols.value) {
+    const v = (cells[i] || '').trim()
+    const h = headers.value[i]
+    if (!v || !h) continue
+    const labels = h.th.split(/\s*\/\s*/)
+    const parts = v.split(/\s+\/\s+/)
+    if (labels.length > 1 && labels.length === parts.length) labels.forEach((l, k) => out.push({ label: l, value: parts[k] }))
+    else out.push({ label: h.th, value: v })
+  }
+  return out
+})
+// ไม่แสดงซ้ำด้านล่าง: รหัส, ชื่อ (อยู่ในหัวแล้ว), คอลัมน์รูป, คอลัมน์ที่อยู่ในโปรไฟล์
+const hiddenCols = computed(() => entry.value?.key === 'power'
+  ? new Set([imageCol.value])
+  : new Set([0, def.value.titleCol ?? 1, imageCol.value, ...profileCols.value]))
 const recordGroups = computed(() => Object.entries(SHEETS)
   .filter(([, d]) => d.record)
   .map(([key, d]) => ({ key, label: d.label, icon: d.icon, color: d.color, items: refs.value.filter(r => r.key === key) }))
@@ -122,6 +159,13 @@ const recordGroups = computed(() => Object.entries(SHEETS)
 </script>
 
 <style scoped>
+.profile { gap: 20px; align-items: flex-start; }
+.profile.stacked { flex-direction: column; align-items: center; }
+.profile.stacked .profile-info { width: 100%; }
+.profile-img { flex: none; }
+.profile-name { font-size: 1.35rem; font-weight: 600; line-height: 1.35; }
+.profile-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.profile-row .field-label { margin-bottom: 1px; }
 .record-list { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .record-item + .record-item { border-top: 1px solid var(--line); }
 </style>

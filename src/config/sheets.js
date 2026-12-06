@@ -49,7 +49,9 @@ export const SHEETS = {
     titleCol: 1,
     subtitleCols: [4, 5],
     chipCols: [3, 2],
-    groupCol: 3
+    groupCol: 3,
+    // ข้อมูลตัวตนที่แสดงข้างรูปในหน้ารายละเอียด: บทบาท, เกาะต้นทาง, เผ่าพันธุ์/อายุ/เพศ, จุดเด่นภายนอก, นิสัยหลัก
+    profileCols: [3, 2, 4, 5, 6]
   },
   races: {
     sheet: 'Races',
