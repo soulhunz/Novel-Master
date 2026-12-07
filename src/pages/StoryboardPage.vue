@@ -14,8 +14,21 @@
           </span>
         </div>
       </div>
+      <div v-if="story" class="col-auto">
+        <q-btn-toggle v-model="view" dense unelevated no-caps toggle-color="primary" :options="[
+          { value: 'tree', icon: 'account_tree', slot: 't' },
+          { value: 'cards', icon: 'grid_view', slot: 'c' }
+        ]">
+          <template #t><q-tooltip>Tree แนวนอน</q-tooltip></template>
+          <template #c><q-tooltip>การ์ดแยกเล่ม</q-tooltip></template>
+        </q-btn-toggle>
+      </div>
+      <div v-if="story && view === 'tree'" class="col-auto">
+        <q-btn flat dense no-caps icon="unfold_more" label="ขยาย" @click="expandAll" />
+        <q-btn flat dense no-caps icon="unfold_less" label="ยุบ" @click="collapseAll" />
+      </div>
       <div class="col-12 col-sm-6 col-md-3">
-        <q-input v-model="search" dense outlined clearable :placeholder="story ? 'ค้นหาซีนในเล่มนี้…' : 'ค้นหาซีน…'">
+        <q-input v-model="search" dense outlined clearable :placeholder="story ? (view === 'tree' ? 'ค้นหาซีนในเรื่องนี้…' : 'ค้นหาซีนในเล่มนี้…') : 'ค้นหาซีน…'">
           <template #prepend><q-icon name="search" /></template>
         </q-input>
       </div>
@@ -53,6 +66,61 @@
     </div>
 
     <!-- เรื่องที่เลือก: แท็บเล่ม → บท → ซีน -->
+    <!-- Tree แนวนอน: เรื่อง → เล่ม → บท → ซีน (คลิกเล่ม/บทเพื่อขยาย-ยุบ) -->
+    <div v-else-if="currentStory && view === 'tree'" class="ht-scroll">
+      <div class="ht-item">
+        <div class="ht-node ht-root">
+          <q-icon :name="def.icon" size="20px" class="q-mr-sm" />
+          <div>
+            <div class="text-weight-medium">{{ currentStory.title }}</div>
+            <div class="text-caption text-grey">{{ currentStory.volumes.length }} เล่ม · {{ currentStory.scenes.length }} ซีน</div>
+          </div>
+        </div>
+        <div class="ht-children">
+          <div v-for="v in treeVolumes" :key="v.key" class="ht-branch">
+            <div class="ht-item">
+              <div class="ht-node ht-vol" :class="{ open: isOpen('v' + v.key) }" @click="toggle('v' + v.key)">
+                <span class="text-weight-medium">{{ v.label }}</span>
+                <q-badge class="soft-badge q-ml-sm" :label="v.chapters.length + ' บท · ' + v.count + ' ซีน'" />
+                <q-icon :name="isOpen('v' + v.key) ? 'chevron_left' : 'chevron_right'" size="18px" class="q-ml-xs text-grey" />
+              </div>
+              <div v-if="isOpen('v' + v.key)" class="ht-children">
+                <div v-for="ch in v.chapters" :key="ch.key" class="ht-branch">
+                  <div class="ht-item">
+                    <div class="ht-node ht-ch" :class="{ open: isOpen('c' + ch.key) }" @click="toggle('c' + ch.key)">
+                      <div class="col" style="min-width: 0">
+                        <div class="ellipsis text-weight-medium">{{ ch.title }}</div>
+                        <div class="text-caption text-grey">{{ ch.scenes.length }} ซีน</div>
+                      </div>
+                      <q-btn v-if="ch.doc" flat round dense size="sm" color="clay" icon="description" :href="ch.doc" target="_blank" rel="noopener" @click.stop>
+                        <q-tooltip>ต้นฉบับ</q-tooltip>
+                      </q-btn>
+                      <q-icon :name="isOpen('c' + ch.key) ? 'chevron_left' : 'chevron_right'" size="18px" class="text-grey" />
+                    </div>
+                    <div v-if="isOpen('c' + ch.key)" class="ht-children">
+                      <div v-for="sc in ch.scenes" :key="sc.row.id" class="ht-branch">
+                        <div class="ht-node ht-scene" @click="openScene(sc.row.id, v.key)">
+                          <span class="scene-no scene-no--xs">{{ sc.no || '–' }}</span>
+                          <div class="col q-ml-sm" style="min-width: 0">
+                            <div class="ellipsis">{{ sc.place }}</div>
+                            <div class="text-caption text-grey ellipsis">{{ sc.time || sc.mood }}</div>
+                          </div>
+                          <q-tooltip v-if="sc.visual" max-width="360px" anchor="center right" self="center left">{{ sc.visual }}</q-tooltip>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-if="!treeVolumes.length" class="text-center text-grey q-pa-xl">
+        <q-icon name="search_off" size="48px" /><div>ไม่พบซีน</div>
+      </div>
+    </div>
+
     <template v-else-if="currentStory">
       <q-tabs v-if="currentStory.volumes.length > 1" :model-value="currentVol?.key" dense no-caps inline-label align="left"
         outside-arrows mobile-arrows active-color="clay" indicator-color="clay" class="vol-tabs q-mb-md"
@@ -278,7 +346,36 @@ const sceneOpen = computed({
   get: () => !!route.query.scene && !!scene.value,
   set: v => { if (!v) router.replace({ query: { ...route.query, scene: undefined } }) }
 })
-function openScene (id) { router.push({ query: { ...route.query, vol: currentVol.value?.key, scene: id } }) }
+function openScene (id, vol) { router.push({ query: { ...route.query, vol: vol ?? currentVol.value?.key, scene: id } }) }
+
+// มุมมอง: tree (ค่าเริ่มต้น) / cards
+const VIEW_KEY = 'novel-master:storyboard-view'
+const view = ref((() => { try { return localStorage.getItem(VIEW_KEY) || 'tree' } catch { return 'tree' } })())
+watch(view, v => { try { localStorage.setItem(VIEW_KEY, v) } catch { /* ignore */ } })
+
+// โหนดที่ขยายอยู่ ('v' + เล่ม / 'c' + บท) — เริ่มต้นเปิดรายชื่อบทของเล่มแรก
+const expanded = ref(new Set())
+const isOpen = k => !!search.value || expanded.value.has(k)
+function toggle (k) {
+  const next = new Set(expanded.value)
+  next.has(k) ? next.delete(k) : next.add(k)
+  expanded.value = next
+}
+function expandAll () {
+  const keys = currentStory.value?.volumes.flatMap(v => ['v' + v.key, ...v.chapters.map(c => 'c' + c.key)]) || []
+  expanded.value = new Set(keys)
+}
+function collapseAll () { expanded.value = new Set() }
+watch(() => currentStory.value?.key, () => {
+  const v = currentVol.value
+  expanded.value = new Set(v ? ['v' + v.key] : [])
+}, { immediate: true })
+const treeVolumes = computed(() => (currentStory.value?.volumes || [])
+  .map(v => {
+    const chapters = v.chapters.map(ch => ({ ...ch, scenes: ch.scenes.filter(match) })).filter(ch => ch.scenes.length)
+    return { ...v, chapters, count: chapters.reduce((a, c) => a + c.scenes.length, 0) }
+  })
+  .filter(v => v.chapters.length))
 function step (d) {
   const s = navScenes.value[sceneIndex.value + d]
   if (s) router.replace({ query: { ...route.query, scene: s.row.id } })
@@ -328,6 +425,33 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .story-card, .scene-card { border-radius: 12px; transition: border-color .15s; }
 .story-card:hover, .scene-card:hover { border-color: var(--q-clay, #c08a6a); }
 .vol-tabs { border-bottom: 1px solid var(--line); }
+
+/* ---- Tree แนวนอน (โหนดชิดบน เส้นเชื่อมที่กึ่งกลางโหนด = 26px) ---- */
+$gap: 22px;
+$mid: 26px;
+$line: 1px solid rgba(160, 160, 160, .35);
+.ht-scroll { overflow-x: auto; padding: 8px 4px 24px; }
+.ht-item { display: flex; align-items: flex-start; }
+.ht-children { position: relative; display: flex; flex-direction: column; padding-left: $gap; }
+.ht-children::before { content: ''; position: absolute; left: 0; top: $mid; width: $gap; border-top: $line; }
+.ht-branch { position: relative; padding: 0 0 8px $gap; }
+.ht-branch::before { content: ''; position: absolute; left: 0; top: $mid; width: $gap; border-top: $line; }
+.ht-branch::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: $line; }
+.ht-branch:first-child::after { top: $mid; }
+.ht-branch:last-child::after { bottom: auto; height: $mid; }
+.ht-branch:only-child::after { display: none; }
+.ht-node {
+  flex: none; display: flex; align-items: center; min-height: $mid * 2; box-sizing: border-box;
+  padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface-1, rgba(255,255,255,.02)); transition: border-color .15s;
+}
+.ht-vol, .ht-ch, .ht-scene { cursor: pointer; }
+.ht-vol:hover, .ht-ch:hover, .ht-scene:hover { border-color: var(--q-clay, #c08a6a); }
+.ht-root { min-width: 160px; border-color: var(--q-plum, #9b7bb5); }
+.ht-vol.open, .ht-ch.open { border-color: rgba(192, 138, 106, .55); }
+.ht-ch { width: 260px; gap: 4px; }
+.ht-scene { width: 240px; padding: 6px 10px; }
+.scene-no.scene-no--xs { min-width: 30px; height: 30px; font-size: .85rem; border-radius: 8px; }
 .chapter-head { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .scene-no {
   flex: none; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px;
