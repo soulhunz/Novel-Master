@@ -131,7 +131,8 @@
                     </div>
                     <div v-if="isOpen('c' + ch.key)" class="ht-children">
                       <div v-for="sc in ch.scenes" :key="sc.row.id" class="ht-branch">
-                        <div class="ht-node ht-scene" :class="{ detailed }" @click="openScene(sc.row.id, v.key)">
+                        <div class="ht-item">
+                        <div class="ht-node ht-scene" :class="{ detailed, open: expanded.has('s' + sc.row.id) }" @click="toggle('s' + sc.row.id)">
                           <div class="row no-wrap items-center full-width">
                             <span class="scene-no scene-no--xs">{{ sc.no || '–' }}</span>
                             <div class="col q-ml-sm" style="min-width: 0">
@@ -151,6 +152,12 @@
                             <div v-if="sc.mood" class="ht-meta ellipsis"><q-icon name="mood" size="14px" /> {{ sc.mood }}</div>
                           </template>
                           <q-tooltip v-else-if="sc.visual" max-width="360px" anchor="center right" self="center left">{{ sc.visual }}</q-tooltip>
+                          <q-icon :name="expanded.has('s' + sc.row.id) ? 'chevron_left' : 'chevron_right'" size="18px" class="ht-scene__chev text-grey" />
+                        </div>
+                        <!-- แตกข้อมูลของซีนออกไปทางขวา (กดต่อได้เรื่อยๆ) -->
+                        <div v-if="expanded.has('s' + sc.row.id)" class="ht-children">
+                          <StoryTreeNode v-for="n in sceneNodes(sc)" :key="n.key" :node="n" />
+                        </div>
                         </div>
                       </div>
                     </div>
@@ -259,13 +266,16 @@ import { useQuasar } from 'quasar'
 import { SHEETS } from '@/config/sheets'
 import { useNovelData } from '@/composables/useNovelData'
 import LinkedText from '@/components/LinkedText.vue'
+import StoryTreeNode from '@/components/StoryTreeNode.vue'
 import { useDetail } from '@/composables/useDetail'
+import { ID_PATTERN } from '@/config/sheets'
+import { shortName } from '@/utils/names'
 
 const props = defineProps({ sheetKey: { type: String, default: 'draftStoryboards' } })
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
-const { state, tables } = useNovelData()
+const { state, tables, idIndex } = useNovelData()
 const { openId } = useDetail()
 
 const def = computed(() => SHEETS[props.sheetKey])
@@ -519,6 +529,128 @@ const sceneFields = computed(() => {
 
 watch(() => props.sheetKey, () => { search.value = '' })
 
+// ---- Tree ข้อมูลแตกได้ไม่จำกัดชั้น (ซีน → ช่องข้อมูล → ทีละส่วน → รหัส/ตัวละครที่อ้างถึง → ช่องข้อมูลของรายการนั้น → …) ----
+const fieldIcon = name => ICONS.find(([re]) => re.test(name))?.[1] || 'notes'
+
+// แยกข้อความเป็นส่วนๆ ตามลำดับ: บรรทัด → "→" → " / " → ";" → "|"
+function splitText (v) {
+  const t = (v || '').trim()
+  for (const re of [/\n+/, /\s*→\s*/, /\s+\/\s+/, /\s*;\s*/, /\s*\|\s*/]) {
+    const parts = t.split(re).map(s => s.trim()).filter(Boolean)
+    if (parts.length > 1) return parts
+  }
+  return [t]
+}
+
+// บทสนทนา "บาร์น: “แม่ฉัน!”" → จัดกลุ่มตามผู้พูด [[ชื่อ, [ประโยค...]], ...]
+const LINE_RE = /^([^:：“"”\n]{1,40}?)\s*[:：]\s*(.+)$/
+function dialogueGroups (v) {
+  const lines = splitText(v)
+  const parsed = lines.map(l => {
+    const m = l.match(LINE_RE)
+    return m ? { who: /ผู้พูดไม่ชัด/.test(m[1]) ? 'ไม่ระบุผู้พูด' : m[1].trim(), line: m[2].trim() } : null
+  })
+  if (parsed.filter(Boolean).length < Math.max(1, lines.length / 2)) return null
+  const map = new Map()
+  parsed.forEach((p, i) => {
+    const who = p?.who || 'อื่นๆ'
+    if (!map.has(who)) map.set(who, [])
+    map.get(who).push(p ? p.line : lines[i])
+  })
+  return [...map]
+}
+
+function idsIn (text) {
+  const re = new RegExp(ID_PATTERN.source, 'g')
+  const out = []
+  let m
+  while ((m = re.exec(text || ''))) if (idIndex.value.has(m[0]) && !out.includes(m[0])) out.push(m[0])
+  return out
+}
+
+// ข้อความหนึ่งส่วน: ลิงก์ → ปุ่มเปิด ; แยกย่อยได้อีก → ลูก ; มีรหัสอ้างอิง → ลูกเป็นรายการนั้น
+function partNode (t, path, key, extra = {}) {
+  const sub = splitText(t)
+  const url = sub.length === 1 ? t.match(URL_RE)?.[0] : null
+  const text = sub.length === 1 ? t.replace(URL_RE, '').replace(/[:：|\s]+$/, '').trim() : t.replace(URL_RE, '').replace(/\s*\|\s*/g, ' | ').trim()
+  if (url) return { key: 'p:' + key, kind: 'link', icon: 'description', text: text || 'เปิดเอกสาร', ...extra, url }
+  const ids = idsIn(t).filter(id => !path.includes(id))
+  return {
+    key: 'p:' + key, kind: 'part', text, ...extra,
+    count: sub.length > 1 ? sub.length : 0,
+    hasChildren: sub.length > 1 || ids.length > 0,
+    children: () => [
+      ...(sub.length > 1 ? sub.map((s, k) => partNode(s, path, key + '.' + k)) : []),
+      ...ids.map(id => entityNode(id, path))
+    ]
+  }
+}
+
+// รายการจากแท็บอื่น (ตัวละคร เกาะ เผ่าพันธุ์ ฯลฯ) → แตกเป็นช่องข้อมูลของรายการนั้นต่อได้
+function entityNode (id, path, label) {
+  const hit = idIndex.value.get(id)
+  const d = SHEETS[hit.key] || {}
+  const titleCol = hit.key === 'power' ? 1 : (d.titleCol ?? 1)
+  const heads = hit.headers || tables.value[hit.key]?.headers || []
+  const next = [...path, id]
+  return {
+    key: 'e:' + id, kind: 'entity', icon: d.icon || 'link',
+    label: label || d.label, text: `${shortName(hit.row.cells[titleCol] || id)} (${id})`,
+    hasChildren: !path.includes(id),
+    children: () => heads.map((h, i) => ({ h, i, v: (hit.row.cells[i] || '').trim() }))
+      .filter(f => f.v && f.i !== 0 && f.i !== titleCol)
+      .map(f => fieldNode(f.h, f.v, next, id + ':' + f.i))
+  }
+}
+
+function personNode (name, role, path, key, lines = []) {
+  const id = characterIdOf(name)
+  return {
+    key: 'c:' + key + ':' + name, kind: 'person', icon: role === 'ถูกเอ่ยถึง' ? 'person_outline' : 'record_voice_over',
+    label: role, text: name, count: lines.length,
+    hasChildren: lines.length > 0 || !!id,
+    children: () => [
+      ...lines.map((l, k) => partNode(l, path, key + ':' + name + '.' + k)),
+      ...(id && !path.includes(id) ? [entityNode(id, path, 'โปรไฟล์ตัวละคร')] : [])
+    ]
+  }
+}
+
+function fieldNode (h, v, path, key) {
+  const name = h.full || h.th
+  const head = { icon: fieldIcon(name), label: h.th + (h.en ? ' · ' + h.en : '') }
+  // ตัวละคร / ผู้พูด → ทีละคน
+  if (/ตัวละคร|ผู้พูด/.test(name)) {
+    const { speakers, mentioned } = charsOf(v)
+    const people = [...speakers.map(n => [n, 'ผู้พูด']), ...mentioned.map(n => [n, 'ถูกเอ่ยถึง'])]
+    if (people.length) {
+      return {
+        key: 'f:' + key, kind: 'field', ...head, text: people.map(p => p[0]).join(', '), count: people.length,
+        children: () => people.map(([n, role]) => personNode(n, role, path, key))
+      }
+    }
+  }
+  // บทสนทนา → แยกตามตัวละคร → ประโยคของคนนั้น
+  if (/บทสนทนา|เสียง/.test(name)) {
+    const groups = dialogueGroups(v)
+    if (groups) {
+      return {
+        key: 'f:' + key, kind: 'field', ...head,
+        text: groups.map(([who, ls]) => `${who} (${ls.length})`).join(', '), count: groups.length,
+        children: () => groups.map(([who, ls]) => personNode(who, 'บทพูด', path, key, ls))
+      }
+    }
+  }
+  return { ...partNode(v, path, key, head), key: 'f:' + key, kind: 'field' }
+}
+
+function sceneNodes (sc) {
+  const c = sc.row.cells
+  return headers.value.map((h, i) => ({ h, i, v: (c[i] || '').trim() }))
+    .filter(f => f.v && f.i !== 0 && f.i !== storyCol.value && f.i !== sceneCol.value)
+    .map(f => fieldNode(f.h, f.v, [sc.row.id], sc.row.id + ':' + f.i))
+}
+
 // ปุ่มลูกศร ← → เลื่อนซีนตอนเปิดรายละเอียด
 function onKey (e) {
   if (e.key === 'ArrowLeft') step(-1)
@@ -533,32 +665,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .story-card:hover, .scene-card:hover { border-color: var(--q-clay, #c08a6a); }
 .vol-tabs { border-bottom: 1px solid var(--line); }
 
-/* ---- Tree แนวนอน (โหนดชิดบน เส้นเชื่อมที่กึ่งกลางโหนด = 26px) ---- */
-$gap: 22px;
 $mid: 26px;
-$line: 1px solid rgba(160, 160, 160, .35);
-.ht-scroll { overflow-x: auto; padding: 8px 4px 24px; }
-.ht-item { display: flex; align-items: flex-start; }
-.ht-children { position: relative; display: flex; flex-direction: column; padding-left: $gap; }
-.ht-children::before { content: ''; position: absolute; left: 0; top: $mid; width: $gap; border-top: $line; }
-.ht-branch { position: relative; padding: 0 0 8px $gap; }
-.ht-branch::before { content: ''; position: absolute; left: 0; top: $mid; width: $gap; border-top: $line; }
-.ht-branch::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: $line; }
-.ht-branch:first-child::after { top: $mid; }
-.ht-branch:last-child::after { bottom: auto; height: $mid; }
-.ht-branch:only-child::after { display: none; }
-.ht-node {
-  flex: none; display: flex; align-items: center; min-height: $mid * 2; box-sizing: border-box;
-  padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
-  background: var(--surface-1, rgba(255,255,255,.02)); transition: border-color .15s;
-}
 .ht-vol, .ht-ch, .ht-scene { cursor: pointer; }
 .ht-vol:hover, .ht-ch:hover, .ht-scene:hover { border-color: var(--q-clay, #c08a6a); }
 .ht-root { min-width: 160px; border-color: var(--q-plum, #9b7bb5); }
 .ht-vol.open, .ht-ch.open { border-color: rgba(192, 138, 106, .55); }
 .ht-ch { width: 260px; gap: 4px; }
 .ht-ch.detailed { width: 300px; align-items: flex-start; }
-.ht-scene { width: 240px; padding: 6px 10px; }
+.ht-scene { width: 240px; padding: 6px 10px; position: relative; }
+.ht-scene__chev { position: absolute; top: 10px; right: 8px; }
+.ht-scene.open { border-color: rgba(192, 138, 106, .55); }
 .ht-scene.detailed { width: 400px; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 12px; }
 .ht-text { font-size: 13px; line-height: 1.5; color: var(--text-1, inherit); }
 .ht-meta { font-size: 12px; color: var(--text-2); margin-top: 2px; }
@@ -586,4 +702,46 @@ $line: 1px solid rgba(160, 160, 160, .35);
 .scene-dialog { width: 760px; max-width: 95vw; border-radius: 14px; }
 .scene-field { padding: 10px 0; }
 .scene-field + .scene-field { border-top: 1px solid var(--line); }
+</style>
+
+<style lang="scss">
+/* Tree แนวนอน — ไม่ scoped เพื่อให้ใช้กับ StoryTreeNode (ซ้อนกันไม่จำกัดชั้น) ได้ด้วย */
+.ht-scroll {
+/* ---- Tree แนวนอน (โหนดชิดบน เส้นเชื่อมที่กึ่งกลางโหนด = 26px) ---- */
+$gap: 22px;
+$mid: 26px;
+$line: 1px solid rgba(160, 160, 160, .35);
+& { overflow-x: auto; padding: 8px 4px 24px; }
+.ht-item { display: flex; align-items: flex-start; }
+.ht-children { position: relative; display: flex; flex-direction: column; padding-left: $gap; }
+.ht-children::before { content: ''; position: absolute; left: 0; top: $mid; width: $gap; border-top: $line; }
+.ht-branch { position: relative; padding: 0 0 8px $gap; }
+.ht-branch::before { content: ''; position: absolute; left: 0; top: $mid; width: $gap; border-top: $line; }
+.ht-branch::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: $line; }
+.ht-branch:first-child::after { top: $mid; }
+.ht-branch:last-child::after { bottom: auto; height: $mid; }
+.ht-branch:only-child::after { display: none; }
+.ht-node {
+  flex: none; display: flex; align-items: center; min-height: $mid * 2; box-sizing: border-box;
+  padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface-1, rgba(255,255,255,.02)); transition: border-color .15s;
+}
+
+.ht-data { width: 320px; cursor: default; align-items: flex-start; gap: 4px; }
+.ht-data:not(.leaf), .ht-data.link { cursor: pointer; }
+.ht-data:not(.leaf):hover, .ht-data.link:hover { border-color: var(--q-clay, #c08a6a); }
+.ht-data.open { border-color: rgba(192, 138, 106, .55); }
+.ht-data.entity { border-color: rgba(155, 123, 181, .55); }
+.ht-data.person { width: 240px; }
+.ht-data.link { width: 240px; }
+.ht-data__label { font-size: 11.5px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 2px; }
+.ht-data__count {
+  margin-left: 6px; font-size: 10.5px; padding: 1px 6px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.ht-data__text { font-size: 13px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.ht-data.person .ht-data__text, .ht-data.entity .ht-data__text { font-weight: 500; }
+.ht-data__sub { font-size: 11.5px; color: var(--text-2); margin-top: 2px; }
+.clamp-4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+}
 </style>
