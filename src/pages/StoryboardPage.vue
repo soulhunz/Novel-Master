@@ -84,12 +84,12 @@
     </template>
 
     <!-- รายละเอียดซีน (เลื่อนซีนก่อน/ถัดไปได้ ด้วยปุ่มหรือปุ่มลูกศร ← →) -->
-    <q-dialog v-model="sceneOpen" :maximized="$q.screen.lt.sm">
+    <q-dialog v-model="sceneOpen" :maximized="$q.screen.lt.sm" no-route-dismiss>
       <q-card v-if="scene" class="scene-dialog">
         <q-card-section class="row items-center no-wrap q-gutter-sm" style="border-bottom: 1px solid var(--line)">
           <div class="scene-no scene-no--sm">{{ scene.no || '–' }}</div>
           <div class="col">
-            <div class="field-label">{{ scene.story.replace(/s*|s*/g, ' · ') }} · {{ scene.row.id }}</div>
+            <div class="field-label">{{ scene.story.replace(/\s*\|\s*/g, ' · ') }} · {{ scene.row.id }}</div>
             <div class="text-h6 ellipsis-2-lines">{{ scene.place }}<span v-if="scene.time" class="text-grey"> · {{ scene.time }}</span></div>
           </div>
           <q-btn flat round dense icon="close" v-close-popup />
@@ -225,7 +225,7 @@ function step (d) {
 
 const ICONS = [
   [/ตัดภาพ|กล้อง/, 'movie'], [/ผู้ชมเห็น|ภาพ/, 'visibility'], [/เสียง|บทสนทนา/, 'record_voice_over'], [/อารมณ์/, 'mood'],
-  [/เปิดเผย|ซ่อน/, 'visibility_off'], [/เหตุ|ส่งไม้/, 'east'], [/ตัดภาพ|กล้อง/, 'movie'], [/สถานะ|ต้นฉบับ/, 'flag']
+  [/เปิดเผย|ซ่อน/, 'visibility_off'], [/เหตุ|ส่งไม้/, 'east'], [/สถานะ|ต้นฉบับ/, 'flag']
 ]
 const sceneFields = computed(() => {
   if (!scene.value) return []
