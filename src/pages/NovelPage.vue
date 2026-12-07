@@ -43,9 +43,16 @@
             <div class="toc">
               <div class="field-label q-mb-xs">สารบัญ</div>
               <template v-for="v in current.volumes" :key="v.key">
-                <a class="toc-vol" @click="scrollTo(`v-${v.key}`)">{{ volLabel(v) }}</a>
-                <a v-for="c in v.chapters" :key="c.cells[PL.chapter] + c.cells[PL.title]" class="toc-ch"
-                  @click="scrollTo(chAnchor(v, c))">ตอนที่ {{ c.cells[PL.chapter] }} {{ c.cells[PL.title] }}</a>
+                <!-- พับเป็นรายเล่ม: เปิดทีละเล่ม รายการจึงสั้นพอดีจอเสมอ -->
+                <a class="toc-vol row no-wrap items-center" @click="toggleVol(v)">
+                  <q-icon :name="openVol === v.key ? 'expand_more' : 'chevron_right'" size="18px" class="q-mr-xs" />
+                  <span class="col">{{ volLabel(v) }}</span>
+                  <span v-if="v.chapters.length" class="toc-count">{{ v.chapters.length }}</span>
+                </a>
+                <template v-if="openVol === v.key">
+                  <a v-for="c in v.chapters" :key="c.cells[PL.chapter] + c.cells[PL.title]" class="toc-ch"
+                    @click="scrollTo(chAnchor(v, c))">ตอนที่ {{ c.cells[PL.chapter] }} {{ c.cells[PL.title] }}</a>
+                </template>
               </template>
             </div>
           </div>
@@ -127,7 +134,15 @@ const novelDocShown = computed(() => {
 })
 const chNum = c => { const m = (c.cells[PL.chapter] || '').match(/\d+/); return m ? Number(m[0]) : null }
 const chAnchor = (v, c) => `c-${v.key}-${c.cells[PL.chapter]}`
-const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+// เล่มที่เปิดในสารบัญ (เริ่มที่เล่มแรกของซีซัน)
+const openVol = ref('')
+watch(current, c => { openVol.value = c.volumes[0]?.key || '' }, { immediate: true })
+function toggleVol (v) {
+  const opening = openVol.value !== v.key
+  openVol.value = opening ? v.key : ''
+  if (opening) scrollTo(`v-${v.key}`)
+}
+const scrollTo = id =>document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 </script>
 
 <style scoped lang="scss">
@@ -154,7 +169,8 @@ section { scroll-margin-top: 70px; }
   display: flex; flex-direction: column; font-size: 13.5px;
   a { cursor: pointer; padding: 3px 6px; border-radius: 6px; color: var(--text-2); }
   a:hover { background: var(--hover); color: var(--text); }
-  .toc-vol { color: var(--text); font-weight: 600; margin-top: 8px; }
-  .toc-ch { padding-left: 14px; }
+  .toc-vol { color: var(--text); font-weight: 600; margin-top: 6px; }
+  .toc-ch { padding-left: 28px; }
+  .toc-count { font-size: 11px; font-weight: 400; color: var(--text-2); margin-left: 6px; }
 }
 </style>
