@@ -35,6 +35,28 @@
       </div>
     </div>
 
+    <!-- กรองตามตัวละคร -->
+    <div v-if="currentStory && charOptions.length" class="row items-center q-col-gutter-sm q-mb-md">
+      <div class="col-12 col-sm-5 col-md-3">
+        <q-select :model-value="charFilter" :options="charOptions" dense outlined clearable emit-value map-options
+          label="ตัวละคร" @update:model-value="setChar">
+          <template #prepend><q-icon name="person_search" /></template>
+          <template #option="{ itemProps, opt }">
+            <q-item v-bind="itemProps">
+              <q-item-section>
+                <q-item-label>{{ opt.label }}</q-item-label>
+                <q-item-label caption>{{ opt.caption }}</q-item-label>
+              </q-item-section>
+            </q-item>
+          </template>
+        </q-select>
+      </div>
+      <div v-if="charFilter" class="col row items-center q-gutter-sm">
+        <span class="text-body2">แสดงเฉพาะซีนที่มี <b>{{ charFilter }}</b> <span class="text-grey">· {{ charStats }}</span></span>
+        <q-btn v-if="charId" outline dense no-caps size="sm" color="clay" icon="person" :label="'โปรไฟล์ ' + charId" @click="openId(charId)" />
+      </div>
+    </div>
+
     <div v-if="!rows.length && state.loading" class="row q-col-gutter-md">
       <div v-for="n in 6" :key="n" class="col-12 col-sm-6 col-lg-4"><q-skeleton height="160px" /></div>
     </div>
@@ -93,7 +115,12 @@
                         <div :class="detailed ? 'text-weight-medium' : 'ellipsis text-weight-medium'">{{ ch.title }}</div>
                         <div class="text-caption text-grey">{{ ch.scenes.length }} ซีน<span v-if="detailed && ch.sub"> · {{ ch.sub }}</span></div>
                         <template v-if="detailed">
-                          <div v-if="ch.speakers.length" class="ht-meta"><q-icon name="groups" size="14px" /> {{ ch.speakers.join(', ') }}</div>
+                          <div v-if="ch.speakers.length || ch.mentioned.length" class="char-chips">
+                            <span v-for="n in ch.speakers" :key="'s' + n" class="char-chip" :class="{ active: n === charFilter }"
+                              @click.stop="setChar(n === charFilter ? null : n)">{{ n }}</span>
+                            <span v-for="n in ch.mentioned" :key="'m' + n" class="char-chip mention" :class="{ active: n === charFilter }"
+                              @click.stop="setChar(n === charFilter ? null : n)">{{ n }}</span>
+                          </div>
                           <div v-if="ch.moods.length" class="ht-meta clamp-3"><q-icon name="mood" size="14px" /> {{ ch.moods.join(' → ') }}</div>
                         </template>
                       </div>
@@ -115,7 +142,12 @@
                           <template v-if="detailed">
                             <div v-if="sc.visual" class="ht-text clamp-3"><q-icon name="visibility" size="14px" class="ht-ic" />{{ sc.visual }}</div>
                             <div v-if="sc.event && !sameStart(sc.event, sc.visual)" class="ht-text clamp-2"><q-icon name="event" size="14px" class="ht-ic" />{{ sc.event }}</div>
-                            <div v-if="sc.speakers" class="ht-meta ellipsis"><q-icon name="groups" size="14px" /> {{ sc.speakers }}</div>
+                            <div v-if="sc.speakers.length || sc.mentioned.length" class="char-chips">
+                              <span v-for="n in sc.speakers" :key="'s' + n" class="char-chip" :class="{ active: n === charFilter }"
+                                @click.stop="setChar(n === charFilter ? null : n)">{{ n }}<q-tooltip>ผู้พูด · กดเพื่อดูเฉพาะซีนของ {{ n }}</q-tooltip></span>
+                              <span v-for="n in sc.mentioned" :key="'m' + n" class="char-chip mention" :class="{ active: n === charFilter }"
+                                @click.stop="setChar(n === charFilter ? null : n)">{{ n }}<q-tooltip>ถูกเอ่ยถึง · กดเพื่อดูเฉพาะซีนของ {{ n }}</q-tooltip></span>
+                            </div>
                             <div v-if="sc.mood" class="ht-meta ellipsis"><q-icon name="mood" size="14px" /> {{ sc.mood }}</div>
                           </template>
                           <q-tooltip v-else-if="sc.visual" max-width="360px" anchor="center right" self="center left">{{ sc.visual }}</q-tooltip>
@@ -166,6 +198,12 @@
                 <div class="text-body2 clamp-3">{{ sc.visual }}</div>
                 <div v-if="sc.mood" class="q-mt-sm">
                   <q-chip dense size="sm" icon="mood" class="soft-badge chip-wrap q-ml-none">{{ sc.mood }}</q-chip>
+                </div>
+                <div v-if="sc.speakers.length || sc.mentioned.length" class="char-chips">
+                  <span v-for="n in sc.speakers" :key="'s' + n" class="char-chip" :class="{ active: n === charFilter }"
+                    @click.stop="setChar(n === charFilter ? null : n)">{{ n }}</span>
+                  <span v-for="n in sc.mentioned" :key="'m' + n" class="char-chip mention" :class="{ active: n === charFilter }"
+                    @click.stop="setChar(n === charFilter ? null : n)">{{ n }}</span>
                 </div>
               </q-card-section>
             </q-card>
@@ -221,12 +259,14 @@ import { useQuasar } from 'quasar'
 import { SHEETS } from '@/config/sheets'
 import { useNovelData } from '@/composables/useNovelData'
 import LinkedText from '@/components/LinkedText.vue'
+import { useDetail } from '@/composables/useDetail'
 
 const props = defineProps({ sheetKey: { type: String, default: 'draftStoryboards' } })
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 const { state, tables } = useNovelData()
+const { openId } = useDetail()
 
 const def = computed(() => SHEETS[props.sheetKey])
 const table = computed(() => tables.value[props.sheetKey] || { headers: [], rows: [] })
@@ -280,17 +320,21 @@ const allScenes = computed(() => rows.value.map(row => {
     chapterTitle: chapterTitle || (chap != null ? `บทที่ ${chap}` : (sp.slice(1).join(' · ') || '')),
     chapterSub: sp.slice(1).join(' · '),
     mood: c[cols.value.mood] || '',
-    speakers: speakersOf(c[cols.value.chars]),
+    ...charsOf(c[cols.value.chars]),
     event: c[cols.value.event] || ''
   }
 }))
-// "ผู้พูด: บาร์น, เรน (ขึ้นบรรทัดใหม่) เอ่ยถึง: ..." → "บาร์น, เรน" ; "เรน / บาร์น" → "เรน, บาร์น"
-function speakersOf (v) {
+// ช่องตัวละคร → { speakers: [...], mentioned: [...] }
+// "ผู้พูด: บาร์น, เรน (ขึ้นบรรทัดใหม่) เอ่ยถึง: มีน่า, มอริส" หรือแบบเดิม "เรน / บาร์น" (= ผู้พูด)
+function charsOf (v) {
   const t = (v || '').trim()
-  if (!t) return ''
-  const m = t.match(/ผู้พูด\s*[:：]\s*([^\n]+)/)
-  const raw = m ? m[1] : t.split('\n')[0]
-  return raw.split(/\s*[,/、]\s*/).map(x => x.trim()).filter(Boolean).join(', ')
+  const list = s => (s || '').split(/\s*[,/、]\s*/).map(x => x.trim()).filter(x => x && !/^[-–—]$|^ไม่มี/.test(x))
+  if (!t) return { speakers: [], mentioned: [] }
+  const sp = t.match(/ผู้พูด\s*[:：]\s*([^\n]*)/)
+  const me = t.match(/เอ่ยถึง\s*[:：]\s*([^\n]*)/)
+  const speakers = sp || me ? list(sp?.[1]) : list(t.split('\n')[0])
+  const mentioned = list(me?.[1]).filter(n => !speakers.includes(n))
+  return { speakers, mentioned }
 }
 const sceneLabel = s => 'ซีน ' + (s.no || s.row.id)
 // เหตุการณ์ที่ขึ้นต้นเหมือนภาพที่เห็น = ข้อความซ้ำ ไม่ต้องแสดงสองครั้ง
@@ -324,7 +368,8 @@ const stories = computed(() => {
         title: cs[0].chapterTitle || 'ไม่ระบุบท',
         sub: cs[0].chapterSub,
         doc: docOf(cs),
-        speakers: [...new Set(cs.flatMap(x => x.speakers ? x.speakers.split(', ') : []))],
+        speakers: [...new Set(cs.flatMap(x => x.speakers))],
+        mentioned: [...new Set(cs.flatMap(x => x.mentioned))].filter(n => !cs.some(x => x.speakers.includes(n))),
         moods: cs.map(x => x.mood).filter(Boolean),
         scenes: cs
       }))
@@ -342,10 +387,40 @@ const stories = computed(() => {
 })
 
 const search = ref('')
+// กรองตามตัวละคร (?char=ชื่อ) — ซีนที่ตัวละครนี้พูดหรือถูกเอ่ยถึง
+const charFilter = computed(() => route.query.char || null)
+function setChar (name) { router.replace({ query: { ...route.query, char: name || undefined } }) }
 const match = sc => {
   const s = (search.value || '').toLowerCase()
+  if (charFilter.value && !sc.speakers.includes(charFilter.value) && !sc.mentioned.includes(charFilter.value)) return false
   return !s || sc.row.cells.some(c => c.toLowerCase().includes(s))
 }
+const filtering = computed(() => !!search.value || !!charFilter.value)
+
+// รายชื่อตัวละครในเรื่องที่เปิด เรียงตามจำนวนซีน (พูด + ถูกเอ่ยถึง)
+const charOptions = computed(() => {
+  const count = new Map()
+  for (const sc of currentStory.value?.scenes || []) {
+    for (const n of sc.speakers) { const c = count.get(n) || { s: 0, m: 0 }; c.s++; count.set(n, c) }
+    for (const n of sc.mentioned) { const c = count.get(n) || { s: 0, m: 0 }; c.m++; count.set(n, c) }
+  }
+  return [...count].sort((a, b) => (b[1].s + b[1].m) - (a[1].s + a[1].m))
+    .map(([name, c]) => ({ label: name, value: name, caption: `พูด ${c.s} ซีน${c.m ? ` · ถูกเอ่ยถึง ${c.m} ซีน` : ''}` }))
+})
+const charStats = computed(() => charOptions.value.find(o => o.value === charFilter.value)?.caption || '')
+
+// จับชื่อกับแท็บ Characters (ชื่อขึ้นต้นตรงกัน) → ปุ่มเปิดโปรไฟล์ตัวละคร
+function characterIdOf (name) {
+  const t = tables.value.characters
+  if (!name || !t) return null
+  const col = SHEETS.characters.titleCol ?? 1
+  const hits = t.rows.filter(r => {
+    const title = (r.cells[col] || '').trim()
+    return title === name || title.startsWith(name + ' ') || title.startsWith(name + '(') || title.includes(' ' + name + ' ')
+  })
+  return hits.length === 1 ? hits[0].id : null
+}
+const charId = computed(() => characterIdOf(charFilter.value))
 const visibleStories = computed(() => stories.value
   .map(s => ({ ...s, matches: s.scenes.filter(match).length }))
   .filter(s => !search.value || s.matches))
@@ -384,7 +459,7 @@ watch(view, v => { try { localStorage.setItem(VIEW_KEY, v) } catch { /* ignore *
 
 // โหนดที่ขยายอยู่ ('v' + เล่ม / 'c' + บท) — เริ่มต้นเปิดรายชื่อบทของเล่มแรก
 const expanded = ref(new Set())
-const isOpen = k => !!search.value || expanded.value.has(k)
+const isOpen = k => filtering.value || expanded.value.has(k)
 function toggle (k) {
   const next = new Set(expanded.value)
   next.has(k) ? next.delete(k) : next.add(k)
@@ -488,6 +563,14 @@ $line: 1px solid rgba(160, 160, 160, .35);
 .ht-text { font-size: 13px; line-height: 1.5; color: var(--text-1, inherit); }
 .ht-meta { font-size: 12px; color: var(--text-2); margin-top: 2px; }
 .ht-ic { margin-right: 4px; vertical-align: -2px; opacity: .7; }
+.char-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.char-chip {
+  font-size: 11.5px; line-height: 1; padding: 4px 8px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(192, 138, 106, .55); color: var(--text-1, inherit); background: rgba(192, 138, 106, .12);
+  &.mention { border-style: dashed; border-color: rgba(160, 160, 160, .4); background: none; color: var(--text-2); }
+  &:hover { border-color: var(--q-clay, #c08a6a); }
+  &.active { background: var(--q-clay, #c08a6a); border-color: var(--q-clay, #c08a6a); color: #141414; }
+}
 .clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .scene-no.scene-no--xs { min-width: 30px; height: 30px; font-size: .85rem; border-radius: 8px; }
 .chapter-head { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
