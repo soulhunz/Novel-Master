@@ -10,12 +10,12 @@
           <q-icon :name="def.icon" :color="def.color" class="q-mr-sm" />
           <span v-if="!story">{{ def.label }} <span class="page-sub">· {{ def.en }} ({{ stories.length }} เรื่อง · {{ rows.length }} ซีน)</span></span>
           <span v-else class="ellipsis">{{ currentStory?.title || story }}
-            <span class="page-sub">· {{ currentStory?.sub }}{{ currentStory?.sub ? ' · ' : '' }}{{ scenes.length }} ซีน</span>
+            <span class="page-sub">· {{ currentStory?.volumes.length > 1 ? currentStory.volumes.length + ' เล่ม · ' : '' }}{{ currentStory?.scenes.length }} ซีน</span>
           </span>
         </div>
       </div>
       <div class="col-12 col-sm-6 col-md-3">
-        <q-input v-model="search" dense outlined clearable :placeholder="story ? 'ค้นหาซีนในเรื่องนี้…' : 'ค้นหาซีน…'">
+        <q-input v-model="search" dense outlined clearable :placeholder="story ? 'ค้นหาซีนในเล่มนี้…' : 'ค้นหาซีน…'">
           <template #prepend><q-icon name="search" /></template>
         </q-input>
       </div>
@@ -28,22 +28,21 @@
     <!-- รายชื่อเรื่อง -->
     <div v-else-if="!story" class="row q-col-gutter-md">
       <div v-for="s in visibleStories" :key="s.key" class="col-12 col-sm-6 col-lg-4">
-        <q-card flat bordered class="story-card cursor-pointer" @click="openStory(s.key)">
+        <q-card flat bordered class="story-card cursor-pointer full-height" @click="openStory(s.key)">
           <q-card-section>
             <div class="row items-start no-wrap">
-              <div class="col">
-                <div class="text-h6 ellipsis-2-lines">{{ s.title }}</div>
-                <div v-if="s.sub" class="text-caption text-grey">{{ s.sub }}</div>
-              </div>
+              <div class="text-h6 col ellipsis-2-lines">{{ s.title }}</div>
               <q-badge class="soft-badge" :label="(search ? s.matches + ' / ' : '') + s.scenes.length + ' ซีน'" />
             </div>
-            <div class="q-mt-sm text-body2 text-grey-5 ellipsis-2-lines">
-              {{ s.places.join(' · ') }}
+            <div class="text-caption text-grey q-mt-xs">
+              <span v-if="s.volumes.length > 1 || s.volumes[0].no">{{ s.volumes.length }} เล่ม · </span>{{ s.chapterCount }} บท · {{ s.scenes.length }} ซีน
+            </div>
+            <div class="row q-gutter-xs q-mt-sm">
+              <q-chip v-for="v in s.volumes.filter(x => x.no != null)" :key="v.key" dense size="sm" class="soft-badge" clickable
+                @click.stop="openStory(s.key, v.key)">{{ v.label }} · {{ v.chapters.length }} บท</q-chip>
             </div>
             <div class="row items-center q-mt-sm q-gutter-xs">
               <q-chip v-for="t in s.status" :key="t" dense outline size="sm" color="plum">{{ t }}</q-chip>
-              <q-space />
-              <span class="text-caption text-grey">{{ s.scenes[0].row.id }} – {{ s.scenes[s.scenes.length - 1].row.id }}</span>
             </div>
           </q-card-section>
         </q-card>
@@ -53,33 +52,47 @@
       </div>
     </div>
 
-    <!-- ซีนในเรื่องที่เลือก -->
-    <template v-else>
-      <div v-if="currentStory?.doc" class="q-mb-md">
-        <q-btn outline no-caps color="clay" icon="description" label="เปิดต้นฉบับ" :href="currentStory.doc" target="_blank" rel="noopener" />
+    <!-- เรื่องที่เลือก: แท็บเล่ม → บท → ซีน -->
+    <template v-else-if="currentStory">
+      <q-tabs v-if="currentStory.volumes.length > 1" :model-value="currentVol?.key" dense no-caps inline-label align="left"
+        outside-arrows mobile-arrows active-color="clay" indicator-color="clay" class="vol-tabs q-mb-md"
+        @update:model-value="openVol">
+        <q-tab v-for="v in currentStory.volumes" :key="v.key" :name="v.key" :label="v.label">
+          <q-badge class="soft-badge q-ml-xs" :label="search ? v.scenes.filter(match).length : v.scenes.length" />
+        </q-tab>
+      </q-tabs>
+
+      <div v-for="ch in visibleChapters" :key="ch.key" class="q-mb-lg">
+        <div class="chapter-head row items-center no-wrap q-mb-sm">
+          <div class="col">
+            <div class="text-subtitle1 text-weight-medium">{{ ch.title }}</div>
+            <div v-if="ch.sub" class="text-caption text-grey">{{ ch.sub }}</div>
+          </div>
+          <span class="text-caption text-grey q-mr-sm">{{ ch.scenes.length }} ซีน</span>
+          <q-btn v-if="ch.doc" flat dense no-caps color="clay" icon="description" label="ต้นฉบับ" :href="ch.doc" target="_blank" rel="noopener" />
+        </div>
+        <div class="row q-col-gutter-md">
+          <div v-for="sc in ch.scenes" :key="sc.row.id" class="col-12 col-sm-6 col-lg-3">
+            <q-card flat bordered class="scene-card cursor-pointer full-height" @click="openScene(sc.row.id)">
+              <q-card-section class="row no-wrap items-start q-pb-sm">
+                <div class="scene-no">{{ sc.no || '–' }}</div>
+                <div class="col q-ml-md">
+                  <div class="text-subtitle2 text-weight-medium ellipsis-2-lines">{{ sc.place }}</div>
+                  <div class="text-caption text-grey">{{ sc.time }}<span v-if="sc.time"> · </span>{{ sc.row.id }}</div>
+                </div>
+              </q-card-section>
+              <q-card-section class="q-pt-none">
+                <div class="text-body2 clamp-3">{{ sc.visual }}</div>
+                <div v-if="sc.mood" class="q-mt-sm">
+                  <q-chip dense size="sm" icon="mood" class="soft-badge chip-wrap q-ml-none">{{ sc.mood }}</q-chip>
+                </div>
+              </q-card-section>
+            </q-card>
+          </div>
+        </div>
       </div>
-      <div class="row q-col-gutter-md">
-        <div v-for="sc in visibleScenes" :key="sc.row.id" class="col-12 col-sm-6 col-lg-4">
-          <q-card flat bordered class="scene-card cursor-pointer full-height" @click="openScene(sc.row.id)">
-            <q-card-section class="row no-wrap items-start q-pb-sm">
-              <div class="scene-no">{{ sc.no || '–' }}</div>
-              <div class="col q-ml-md">
-                <div class="text-subtitle1 text-weight-medium ellipsis-2-lines">{{ sc.place }}</div>
-                <div class="text-caption text-grey">{{ sc.time }}<span v-if="sc.time"> · </span>{{ sc.row.id }}</div>
-              </div>
-            </q-card-section>
-            <q-card-section class="q-pt-none">
-              <div class="text-body2 clamp-3">{{ sc.visual }}</div>
-              <div v-if="sc.mood || sc.cut" class="row q-gutter-xs q-mt-sm">
-                <q-chip v-if="sc.mood" dense size="sm" icon="mood" class="soft-badge chip-wrap">{{ sc.mood }}</q-chip>
-                <q-chip v-if="sc.cut" dense size="sm" icon="movie" class="soft-badge chip-wrap">{{ sc.cut }}</q-chip>
-              </div>
-            </q-card-section>
-          </q-card>
-        </div>
-        <div v-if="!visibleScenes.length" class="col-12 text-center text-grey q-pa-xl">
-          <q-icon name="search_off" size="48px" /><div>ไม่พบซีน</div>
-        </div>
+      <div v-if="!visibleChapters.length" class="text-center text-grey q-pa-xl">
+        <q-icon name="search_off" size="48px" /><div>ไม่พบซีน</div>
       </div>
     </template>
 
@@ -89,7 +102,7 @@
         <q-card-section class="row items-center no-wrap q-gutter-sm" style="border-bottom: 1px solid var(--line)">
           <div class="scene-no scene-no--sm">{{ scene.no || '–' }}</div>
           <div class="col">
-            <div class="field-label">{{ scene.story.replace(/\s*\|\s*/g, ' · ') }} · {{ scene.row.id }}</div>
+            <div class="field-label">{{ [scene.storyTitle, scene.volLabel, scene.chapterTitle].filter(Boolean).join(' · ') }} · {{ scene.row.id }}</div>
             <div class="text-h6 ellipsis-2-lines">{{ scene.place }}<span v-if="scene.time" class="text-grey"> · {{ scene.time }}</span></div>
           </div>
           <q-btn flat round dense icon="close" v-close-popup />
@@ -100,17 +113,19 @@
             <div class="field-label row items-center"><q-icon :name="f.icon" size="16px" class="q-mr-xs" />{{ f.label }}</div>
             <div class="text-body1">
               <LinkedText :text="f.text" />
-              <q-btn v-for="u in f.urls" :key="u" flat dense no-caps color="clay" icon="open_in_new" label="เปิดเอกสาร"
-                :href="u" target="_blank" rel="noopener" class="q-ml-xs" />
+              <div v-if="f.links.length" class="row q-gutter-sm q-mt-xs">
+                <q-btn v-for="l in f.links" :key="l.url" outline dense no-caps color="clay" icon="open_in_new" :label="l.label"
+                  :href="l.url" target="_blank" rel="noopener" class="q-px-sm" />
+              </div>
             </div>
           </div>
         </q-card-section>
 
         <q-card-actions align="between" style="border-top: 1px solid var(--line)">
-          <q-btn flat no-caps icon="chevron_left" :label="prevScene ? 'ซีน ' + (prevScene.no || prevScene.row.id) : 'ซีนก่อนหน้า'"
+          <q-btn flat no-caps icon="chevron_left" :label="prevScene ? sceneLabel(prevScene) : 'ซีนก่อนหน้า'"
             :disable="!prevScene" @click="step(-1)" />
-          <span class="text-caption text-grey">{{ sceneIndex + 1 }} / {{ scenes.length }}</span>
-          <q-btn flat no-caps icon-right="chevron_right" :label="nextScene ? 'ซีน ' + (nextScene.no || nextScene.row.id) : 'ซีนถัดไป'"
+          <span class="text-caption text-grey">{{ sceneIndex + 1 }} / {{ navScenes.length }}</span>
+          <q-btn flat no-caps icon-right="chevron_right" :label="nextScene ? sceneLabel(nextScene) : 'ซีนถัดไป'"
             :disable="!nextScene" @click="step(1)" />
         </q-card-actions>
       </q-card>
@@ -144,48 +159,87 @@ const colOf = re => headers.value.findIndex(h => re.test(h.full || h.th))
 const cols = computed(() => ({
   visual: colOf(/ผู้ชมเห็น|ภาพ/),
   mood: colOf(/อารมณ์/),
-  cut: colOf(/ตัดภาพ|มุมกล้อง/),
   status: colOf(/สถานะ|ต้นฉบับ/)
 }))
 const URL_RE = /https?:\/\/\S+/g
 const splitParts = v => (v || '').split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean)
+const num = (s, re) => { const m = (s || '').match(re); return m ? Number(m[1]) : null }
 
-// "01 | ศาลาหิน | ระหว่างพิธี" → เลขซีน / สถานที่ / เวลา
+// แยกข้อมูลแต่ละแถว
+// - "เรื่อง / บท": "NV01 เรน | SS1 เล่ม 1 บท 2" → เรื่อง = ส่วนแรก, เล่ม/บท จากส่วนที่เหลือ (หรือจากรหัส ...-V1-C02-...)
+// - "ซีน": "01 | สถานที่ | เวลา" หรือ "บทที่ 2: ชื่อบท | ซีน 1/4 (ต้นบท)"
 const allScenes = computed(() => rows.value.map(row => {
   const c = row.cells
-  const sp = splitParts(c[sceneCol.value])
-  const hasNo = /^\d+[a-z]?$/i.test(sp[0] || '')
-  const no = hasNo ? sp[0] : ''
-  const rest = hasNo ? sp.slice(1) : sp
+  const sp = splitParts(c[storyCol.value])
+  const storyTitle = sp[0] || 'ไม่ระบุเรื่อง'
+  const rest = sp.slice(1).join(' ')
+  const vol = num(rest, /เล่ม\s*(\d+)/) ?? num(row.id, /-V(\d+)/i)
+  const chap = num(rest, /บท(?:ที่)?\s*(\d+)/) ?? num(row.id, /-C(\d+)/i)
+
+  let parts = splitParts(c[sceneCol.value])
+  let chapterTitle = ''
+  if (/^บทที่\s*\d+/.test(parts[0] || '')) { chapterTitle = parts[0]; parts = parts.slice(1) }
+  let no = ''
+  let place = ''
+  let time = ''
+  if (/^\d+[a-z]?$/i.test(parts[0] || '')) {
+    no = parts[0]; place = parts[1] || ''; time = parts.slice(2).join(' · ')
+  } else {
+    // "ซีน 1/4 (ต้นบท)" → เลข 1, ชื่อ "ต้นบท"
+    const m = (parts[0] || '').match(/^ซีน\s*(\d+)(?:\s*\/\s*\d+)?\s*(?:\((.*)\))?\s*(.*)$/)
+    if (m) { no = m[1]; place = (m[2] || m[3] || '').trim(); time = parts.slice(1).join(' · ') } else { place = parts.join(' · ') }
+  }
+  const visual = c[cols.value.visual] || ''
+  if (!place) place = c[cols.value.mood] || row.id
   return {
-    row,
-    story: (c[storyCol.value] || '').trim() || 'ไม่ระบุเรื่อง',
-    no,
-    place: rest[0] || c[sceneCol.value] || row.id,
-    time: rest.slice(1).join(' · '),
-    visual: c[cols.value.visual] || '',
-    mood: c[cols.value.mood] || '',
-    cut: c[cols.value.cut] || ''
+    row, storyTitle, vol, chap, no, place, time, visual,
+    volLabel: vol != null ? `เล่ม ${vol}` : '',
+    chapterTitle: chapterTitle || (chap != null ? `บทที่ ${chap}` : (sp.slice(1).join(' · ') || '')),
+    chapterSub: sp.slice(1).join(' · '),
+    mood: c[cols.value.mood] || ''
   }
 }))
+const sceneLabel = s => 'ซีน ' + (s.no || s.row.id)
 
-// จัดกลุ่มตามเรื่อง/บท ตามลำดับที่ปรากฏในชีต
+const docOf = scenes => scenes.map(s => (s.row.cells[cols.value.status] || '').match(URL_RE)?.[0]).find(Boolean) || ''
+
+// เรื่อง → เล่ม → บท (เรียงตามเลข; ลำดับซีนในบทตามชีต)
 const stories = computed(() => {
   const map = new Map()
   for (const sc of allScenes.value) {
-    if (!map.has(sc.story)) map.set(sc.story, [])
-    map.get(sc.story).push(sc)
+    if (!map.has(sc.storyTitle)) map.set(sc.storyTitle, [])
+    map.get(sc.storyTitle).push(sc)
   }
   return [...map].map(([key, scenes]) => {
-    const p = splitParts(key)
+    const vmap = new Map()
+    for (const sc of scenes) {
+      const vk = sc.vol != null ? String(sc.vol) : '-'
+      if (!vmap.has(vk)) vmap.set(vk, [])
+      vmap.get(vk).push(sc)
+    }
+    const volumes = [...vmap].sort((a, b) => (Number(a[0]) || 0) - (Number(b[0]) || 0)).map(([vk, vs]) => {
+      const cmap = new Map()
+      for (const sc of vs) {
+        const ck = sc.chap != null ? String(sc.chap) : sc.chapterSub || '-'
+        if (!cmap.has(ck)) cmap.set(ck, [])
+        cmap.get(ck).push(sc)
+      }
+      const chapters = [...cmap].sort((a, b) => (Number(a[0]) || 0) - (Number(b[0]) || 0)).map(([ck, cs]) => ({
+        key: vk + '|' + ck,
+        title: cs[0].chapterTitle || 'ไม่ระบุบท',
+        sub: cs[0].chapterSub,
+        doc: docOf(cs),
+        scenes: cs
+      }))
+      return { key: vk, no: vk !== '-' ? Number(vk) : null, label: vk !== '-' ? `เล่ม ${vk}` : 'ไม่ระบุเล่ม', chapters, scenes: chapters.flatMap(c => c.scenes) }
+    })
     const statusCells = scenes.map(s => s.row.cells[cols.value.status] || '')
-    const status = [...new Set(statusCells.map(v => v.replace(URL_RE, '').replace(/[|·\s]+$/, '').trim()).filter(Boolean))]
-    const doc = statusCells.map(v => v.match(URL_RE)?.[0]).find(Boolean) || ''
+    // ป้ายสถานะ = ส่วนแรกก่อน "|" (เช่น DRAFT — NOT CANON)
+    const status = [...new Set(statusCells.map(v => splitParts(v.replace(URL_RE, ''))[0] || '').filter(Boolean))]
     return {
-      key, scenes, doc, status,
-      title: p[0] || key,
-      sub: p.slice(1).join(' · '),
-      places: [...new Set(scenes.map(s => s.place))].slice(0, 6)
+      key, title: key, volumes, status,
+      scenes: volumes.flatMap(v => v.scenes),
+      chapterCount: volumes.reduce((a, v) => a + v.chapters.length, 0)
     }
   })
 })
@@ -199,33 +253,41 @@ const visibleStories = computed(() => stories.value
   .map(s => ({ ...s, matches: s.scenes.filter(match).length }))
   .filter(s => !search.value || s.matches))
 
-// เรื่องที่เลือก อยู่ใน URL (?story=...) → กดย้อนกลับของเบราว์เซอร์ได้
+// เรื่อง/เล่มที่เลือก อยู่ใน URL (?story=...&vol=...) → กดย้อนกลับของเบราว์เซอร์ได้
 const story = computed(() => route.query.story || null)
 const currentStory = computed(() => stories.value.find(s => s.key === story.value))
-const scenes = computed(() => currentStory.value?.scenes || [])
-const visibleScenes = computed(() => scenes.value.filter(match))
-function openStory (key) {
-  router.push({ query: key ? { story: key } : {} })
+const currentVol = computed(() => {
+  const vs = currentStory.value?.volumes || []
+  return vs.find(v => v.key === route.query.vol) || vs[0]
+})
+const visibleChapters = computed(() => (currentVol.value?.chapters || [])
+  .map(ch => ({ ...ch, scenes: ch.scenes.filter(match) }))
+  .filter(ch => ch.scenes.length))
+function openStory (key, vol) {
+  router.push({ query: key ? { story: key, ...(vol ? { vol } : {}) } : {} })
 }
+function openVol (vol) { router.replace({ query: { story: story.value, vol } }) }
 
-// ซีนที่เปิดดู (?scene=ID)
+// ซีนที่เปิดดู (?scene=ID) — เลื่อนก่อน/ถัดไปภายในเล่มเดียวกัน
+const navScenes = computed(() => currentVol.value?.scenes || [])
+const sceneIndex = computed(() => navScenes.value.findIndex(s => s.row.id === route.query.scene))
+const scene = computed(() => navScenes.value[sceneIndex.value])
+const prevScene = computed(() => navScenes.value[sceneIndex.value - 1])
+const nextScene = computed(() => navScenes.value[sceneIndex.value + 1])
 const sceneOpen = computed({
   get: () => !!route.query.scene && !!scene.value,
   set: v => { if (!v) router.replace({ query: { ...route.query, scene: undefined } }) }
 })
-const sceneIndex = computed(() => scenes.value.findIndex(s => s.row.id === route.query.scene))
-const scene = computed(() => scenes.value[sceneIndex.value])
-const prevScene = computed(() => scenes.value[sceneIndex.value - 1])
-const nextScene = computed(() => scenes.value[sceneIndex.value + 1])
-function openScene (id) { router.push({ query: { ...route.query, scene: id } }) }
+function openScene (id) { router.push({ query: { ...route.query, vol: currentVol.value?.key, scene: id } }) }
 function step (d) {
-  const s = scenes.value[sceneIndex.value + d]
+  const s = navScenes.value[sceneIndex.value + d]
   if (s) router.replace({ query: { ...route.query, scene: s.row.id } })
 }
 
 const ICONS = [
-  [/ตัดภาพ|กล้อง/, 'movie'], [/ผู้ชมเห็น|ภาพ/, 'visibility'], [/เสียง|บทสนทนา/, 'record_voice_over'], [/อารมณ์/, 'mood'],
-  [/เปิดเผย|ซ่อน/, 'visibility_off'], [/เหตุ|ส่งไม้/, 'east'], [/สถานะ|ต้นฉบับ/, 'flag']
+  [/ตัดภาพ|กล้อง/, 'movie'], [/ผู้ชมเห็น|ภาพ/, 'visibility'], [/บทสนทนาสำคัญ/, 'format_quote'],
+  [/เสียง|บทสนทนา/, 'record_voice_over'], [/ตัวละคร|ผู้พูด/, 'groups'], [/อารมณ์/, 'mood'],
+  [/เปิดเผย|ซ่อน/, 'visibility_off'], [/เหตุการณ์|ผลลัพธ์/, 'event'], [/เหตุ|ส่งไม้/, 'east'], [/สถานะ|ต้นฉบับ/, 'flag']
 ]
 const sceneFields = computed(() => {
   if (!scene.value) return []
@@ -233,11 +295,19 @@ const sceneFields = computed(() => {
   return headers.value.map((h, i) => ({ h, i, v: (c[i] || '').trim() }))
     .filter(f => f.i !== 0 && f.i !== storyCol.value && f.i !== sceneCol.value && f.v)
     .map(f => {
-      const urls = f.v.match(URL_RE) || []
+      // "ฉบับจัดซีน: https://... | ต้นฉบับอ้างอิง: https://..." → ปุ่มลิงก์ตามชื่อที่เขียนไว้หน้าลิงก์
+      const links = []
+      const texts = []
+      for (const seg of f.v.split(/\s*\|\s*/)) {
+        const urls = seg.match(URL_RE)
+        if (!urls) { if (seg.trim()) texts.push(seg.trim()); continue }
+        const label = seg.replace(URL_RE, '').replace(/[:：\s]+$/, '').trim()
+        urls.forEach((url, k) => links.push({ url, label: (label || 'เปิดเอกสาร') + (urls.length > 1 ? ` ${k + 1}` : '') }))
+      }
       const name = f.h.full || f.h.th
       return {
-        i: f.i, label: f.h.th + (f.h.en ? ' · ' + f.h.en : ''), urls,
-        text: f.v.replace(URL_RE, '').replace(/[|·\s]+$/, '').trim(),
+        i: f.i, label: f.h.th + (f.h.en ? ' · ' + f.h.en : ''), links,
+        text: texts.join(' · '),
         icon: ICONS.find(([re]) => re.test(name))?.[1] || 'notes'
       }
     })
@@ -257,10 +327,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 <style scoped lang="scss">
 .story-card, .scene-card { border-radius: 12px; transition: border-color .15s; }
 .story-card:hover, .scene-card:hover { border-color: var(--q-clay, #c08a6a); }
+.vol-tabs { border-bottom: 1px solid var(--line); }
+.chapter-head { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .scene-no {
-  flex: none; min-width: 44px; height: 44px; padding: 0 6px; border-radius: 10px;
+  flex: none; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.15rem; font-weight: 600;
+  font-size: 1.05rem; font-weight: 600;
   background: var(--surface-2); border: 1px solid var(--line);
 }
 .scene-no--sm { min-width: 38px; height: 38px; font-size: 1rem; }
