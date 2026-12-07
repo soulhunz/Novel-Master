@@ -31,6 +31,7 @@ export default createRouter({
         list('conflicts'),
         list('draftDragon'),
         list('draftStory01'),
+        list('draftStoryboards'),
         { path: 'links', name: 'links', component: () => import('@/pages/LinksPage.vue') },
         { path: 'skills', name: 'skills', component: () => import('@/pages/SkillsPage.vue') },
         { path: 'timeline', name: 'timeline', component: () => import('@/pages/TimelinePage.vue') },
