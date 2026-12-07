@@ -10,7 +10,7 @@
           <q-icon :name="def.icon" :color="def.color" class="q-mr-sm" />
           <span v-if="!story">{{ def.label }} <span class="page-sub">· {{ def.en }} ({{ stories.length }} เรื่อง · {{ rows.length }} ซีน)</span></span>
           <span v-else class="ellipsis">{{ currentStory?.title || story }}
-            <span class="page-sub">· {{ currentStory?.volumes.length > 1 ? currentStory.volumes.length + ' เล่ม · ' : '' }}{{ currentStory?.scenes.length }} ซีน</span>
+            <span class="page-sub">· {{ currentStory?.sub ? currentStory.sub + ' · ' : '' }}{{ currentStory?.volumes.length > 1 ? currentStory.volumes.length + ' เล่ม · ' : '' }}{{ currentStory?.scenes.length }} ซีน{{ currentStory?.lines ? ' · ' + currentStory.lines + ' บทพูด' : '' }}</span>
           </span>
         </div>
       </div>
@@ -51,6 +51,12 @@
           </template>
         </q-select>
       </div>
+      <div v-if="useWeb" class="col-12 col-sm-5 col-md-3">
+        <q-select :model-value="reviewFilter" :options="REVIEW_OPTIONS" dense outlined clearable emit-value map-options
+          label="ตัวกรองงานตรวจ" @update:model-value="setReview">
+          <template #prepend><q-icon name="rule" /></template>
+        </q-select>
+      </div>
       <div v-if="charFilter" class="col row items-center q-gutter-sm">
         <span class="text-body2">แสดงเฉพาะซีนที่มี <b>{{ charFilter }}</b> <span class="text-grey">· {{ charStats }}</span></span>
         <q-btn v-if="charId" outline dense no-caps size="sm" color="clay" icon="person" :label="'โปรไฟล์ ' + charId" @click="openId(charId)" />
@@ -67,11 +73,14 @@
         <q-card flat bordered class="story-card cursor-pointer full-height" @click="openStory(s.key)">
           <q-card-section>
             <div class="row items-start no-wrap">
-              <div class="text-h6 col ellipsis-2-lines">{{ s.title }}</div>
+              <div class="col">
+                <div class="text-h6 ellipsis-2-lines">{{ s.title }}</div>
+                <div v-if="s.sub" class="text-caption text-grey">{{ s.sub }}</div>
+              </div>
               <q-badge class="soft-badge" :label="(search ? s.matches + ' / ' : '') + s.scenes.length + ' ซีน'" />
             </div>
             <div class="text-caption text-grey q-mt-xs">
-              <span v-if="s.volumes.length > 1 || s.volumes[0].no">{{ s.volumes.length }} เล่ม · </span>{{ s.chapterCount }} บท · {{ s.scenes.length }} ซีน
+              <span v-if="s.volumes.length > 1 || s.volumes[0].no">{{ s.volumes.length }} เล่ม · </span>{{ s.chapterCount }} บท · {{ s.scenes.length }} ซีน<span v-if="s.lines"> · {{ s.lines }} บทพูด</span>
             </div>
             <div class="row q-gutter-xs q-mt-sm">
               <q-chip v-for="v in s.volumes.filter(x => x.no != null)" :key="v.key" dense size="sm" class="soft-badge" clickable
@@ -103,7 +112,12 @@
           <div v-for="v in treeVolumes" :key="v.key" class="ht-branch">
             <div class="ht-item">
               <div class="ht-node ht-vol" :class="{ open: isOpen('v' + v.key) }" @click="toggle('v' + v.key)">
-                <span class="text-weight-medium">{{ v.label }}</span>
+                <div>
+                  <div class="text-weight-medium">{{ v.label }}</div>
+                  <div v-if="v.name" class="text-caption text-grey">{{ v.name }}</div>
+                </div>
+                <q-btn v-for="[lbl, u] in v.info?.docs || []" :key="u" flat round dense size="sm" color="clay" icon="description"
+                  :href="u" target="_blank" rel="noopener" @click.stop><q-tooltip>{{ lbl }}</q-tooltip></q-btn>
                 <q-badge class="soft-badge q-ml-sm" :label="v.chapters.length + ' บท · ' + v.count + ' ซีน'" />
                 <q-icon :name="isOpen('v' + v.key) ? 'chevron_left' : 'chevron_right'" size="18px" class="q-ml-xs text-grey" />
               </div>
@@ -132,7 +146,7 @@
                     <div v-if="isOpen('c' + ch.key)" class="ht-children">
                       <div v-for="sc in ch.scenes" :key="sc.row.id" class="ht-branch">
                         <div class="ht-item">
-                        <div class="ht-node ht-scene" :class="{ detailed, open: expanded.has('s' + sc.row.id) }" @click="toggle('s' + sc.row.id)">
+                        <div class="ht-node ht-scene" :data-scene="sc.row.id" :class="{ detailed, open: expanded.has('s' + sc.row.id) }" @click="toggle('s' + sc.row.id)">
                           <div class="row no-wrap items-center full-width">
                             <span class="scene-no scene-no--xs">{{ sc.no || '–' }}</span>
                             <div class="col q-ml-sm" style="min-width: 0">
@@ -147,9 +161,13 @@
                               <span v-for="n in sc.speakers" :key="'s' + n" class="char-chip" :class="{ active: n === charFilter }"
                                 @click.stop="setChar(n === charFilter ? null : n)">{{ n }}<q-tooltip>ผู้พูด · กดเพื่อดูเฉพาะซีนของ {{ n }}</q-tooltip></span>
                               <span v-for="n in sc.mentioned" :key="'m' + n" class="char-chip mention" :class="{ active: n === charFilter }"
-                                @click.stop="setChar(n === charFilter ? null : n)">{{ n }}<q-tooltip>ถูกเอ่ยถึง · กดเพื่อดูเฉพาะซีนของ {{ n }}</q-tooltip></span>
+                                @click.stop="setChar(n === charFilter ? null : n)">{{ n }}<q-tooltip>{{ useWeb ? 'อยู่ในซีน (ไม่มีบทพูด)' : 'ถูกเอ่ยถึง' }} · กดเพื่อดูเฉพาะซีนของ {{ n }}</q-tooltip></span>
                             </div>
                             <div v-if="sc.mood" class="ht-meta ellipsis"><q-icon name="mood" size="14px" /> {{ sc.mood }}</div>
+                            <div v-if="sc.dialogues.length || sc.dialogueStatus" class="ht-meta ellipsis">
+                              <q-icon name="forum" size="14px" /> {{ sc.dialogues.length }} บทพูด
+                              <span v-if="sc.dialogues.some(d => d.mustCheck)" class="text-warning"> · <q-icon name="report" size="14px" /> {{ sc.dialogueStatus || 'ต้องตรวจผู้พูด' }}</span>
+                            </div>
                           </template>
                           <q-tooltip v-else-if="sc.visual" max-width="360px" anchor="center right" self="center left">{{ sc.visual }}</q-tooltip>
                           <q-icon :name="expanded.has('s' + sc.row.id) ? 'chevron_left' : 'chevron_right'" size="18px" class="ht-scene__chev text-grey" />
@@ -245,6 +263,14 @@
               </div>
             </div>
           </div>
+          <!-- บทสนทนาแยกแถว: ผู้พูดหนึ่งคนต่อหนึ่งบรรทัด -->
+          <div v-if="scene.dialogues.length" class="scene-field">
+            <div class="field-label row items-center"><q-icon name="forum" size="16px" class="q-mr-xs" />บทสนทนา ({{ scene.dialogues.length }})</div>
+            <div v-for="d in scene.dialogues" :key="d.id" class="dlg-line">
+              <span class="dlg-who">{{ d.speaker }}<q-icon v-if="d.unsure" :name="d.mustCheck ? 'report' : 'help_outline'" size="14px" class="q-ml-xs text-warning"><q-tooltip>{{ d.conf }}</q-tooltip></q-icon></span>
+              <span>“{{ d.text }}”<span v-if="d.quote" class="text-caption text-grey"> · คำในอัญประกาศ</span></span>
+            </div>
+          </div>
         </q-card-section>
 
         <q-card-actions align="between" style="border-top: 1px solid var(--line)">
@@ -281,9 +307,16 @@ const { openId } = useDetail()
 const def = computed(() => SHEETS[props.sheetKey])
 const table = computed(() => tables.value[props.sheetKey] || { headers: [], rows: [] })
 const headers = computed(() => table.value.headers)
-const rows = computed(() => table.value.rows)
+const sbRows = computed(() => table.value.rows)
 const storyCol = computed(() => def.value.groupCol ?? 1)
 const sceneCol = computed(() => def.value.titleCol ?? 2)
+
+// แหล่งข้อมูลหลักตามคู่มือ Draft_Web_Display_Guide: Draft_Web_Scenes + Draft_Scene_Dialogues
+// (ถ้ายังไม่มีสองแท็บนี้ ใช้ Draft_Storyboards แบบเดิม)
+const webScenes = computed(() => tables.value.webScenes || { headers: [], rows: [] })
+const webDialogues = computed(() => tables.value.sceneDialogues || { headers: [], rows: [] })
+const useWeb = computed(() => webScenes.value.rows.length > 0)
+const rows = computed(() => useWeb.value ? webScenes.value.rows : sbRows.value)
 
 // คอลัมน์ตามชื่อหัว (ไม่ผูกกับลำดับคอลัมน์)
 const colOf = re => headers.value.findIndex(h => re.test(h.full || h.th))
@@ -297,19 +330,29 @@ const cols = computed(() => ({
 const URL_RE = /https?:\/\/\S+/g
 const splitParts = v => (v || '').split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean)
 const num = (s, re) => { const m = (s || '').match(re); return m ? Number(m[1]) : null }
+const toNum = v => { const n = Number(String(v ?? '').trim()); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null }
 
-// แยกข้อมูลแต่ละแถว
-// - "เรื่อง / บท": "NV01 เรน | SS1 เล่ม 1 บท 2" → เรื่อง = ส่วนแรก, เล่ม/บท จากส่วนที่เหลือ (หรือจากรหัส ...-V1-C02-...)
-// - "ซีน": "01 | สถานที่ | เวลา" หรือ "บทที่ 2: ชื่อบท | ซีน 1/4 (ต้นบท)"
-const allScenes = computed(() => rows.value.map(row => {
-  const c = row.cells
-  const sp = splitParts(c[storyCol.value])
-  const storyTitle = sp[0] || 'ไม่ระบุเรื่อง'
-  const rest = sp.slice(1).join(' ')
-  const vol = num(rest, /เล่ม\s*(\d+)/) ?? num(row.id, /-V(\d+)/i)
-  const chap = num(rest, /บท(?:ที่)?\s*(\d+)/) ?? num(row.id, /-C(\d+)/i)
+// ชื่อหัวคอลัมน์ภาษาไทยของ Draft_Web_Scenes (ชื่อในชีตเป็นภาษาอังกฤษ)
+const WEB_LABELS = {
+  location_time: 'สถานที่ / เวลา',
+  visual_direction: 'ภาพที่ผู้ชมเห็น',
+  events_result: 'เหตุการณ์ที่เกิดขึ้น / ผลลัพธ์',
+  characters: 'ตัวละครในซีน',
+  audio_cues: 'เสียงนำ / บทสนทนาหลัก',
+  scene_purpose: 'จุดประสงค์ของซีน',
+  revealed_or_hidden: 'ข้อมูลที่เปิดเผย / ยังซ่อน',
+  transition: 'สไตล์การตัดภาพ',
+  dialogue_status: 'สถานะบทสนทนา',
+  needs_to_add: 'ควรเพิ่มหรือทบทวน',
+  editorial_note: 'หมายเหตุบรรณาธิการ',
+  draft_status: 'สถานะ Canon',
+  source_doc_url: 'ต้นฉบับ'
+}
+const WEB_SKIP = new Set(['scene_id', 'story_id', 'volume_no', 'chapter_no', 'scene_order', 'scene_title', 'dialogue_count'])
 
-  let parts = splitParts(c[sceneCol.value])
+// "01 | สถานที่ | เวลา" หรือ "บทที่ 2: ชื่อบท | ซีน 1/4 (ต้นบท)" → ชื่อบท / เลขซีน / ชื่อซีน / เวลา
+function parseSceneTitle (v) {
+  let parts = splitParts(v)
   let chapterTitle = ''
   if (/^บทที่\s*\d+/.test(parts[0] || '')) { chapterTitle = parts[0]; parts = parts.slice(1) }
   let no = ''
@@ -318,22 +361,125 @@ const allScenes = computed(() => rows.value.map(row => {
   if (/^\d+[a-z]?$/i.test(parts[0] || '')) {
     no = parts[0]; place = parts[1] || ''; time = parts.slice(2).join(' · ')
   } else {
-    // "ซีน 1/4 (ต้นบท)" → เลข 1, ชื่อ "ต้นบท"
     const m = (parts[0] || '').match(/^ซีน\s*(\d+)(?:\s*\/\s*\d+)?\s*(?:\((.*)\))?\s*(.*)$/)
     if (m) { no = m[1]; place = (m[2] || m[3] || '').trim(); time = parts.slice(1).join(' · ') } else { place = parts.join(' · ') }
   }
-  const visual = c[cols.value.visual] || ''
-  if (!place) place = c[cols.value.mood] || row.id
+  return { chapterTitle, no, place, time }
+}
+
+// บทสนทนาแยกแถว → map ตาม scene_id เรียงตาม line_no (แปลงเป็นตัวเลขก่อนเรียง)
+const dialoguesByScene = computed(() => {
+  const t = webDialogues.value
+  const ix = name => t.headers.findIndex(h => (h.full || h.th) === name)
+  const c = {
+    id: 0, scene: ix('scene_id'), no: ix('line_no'), speaker: ix('speaker'), text: ix('dialogue_text'),
+    ctx: ix('context_or_action'), para: ix('source_paragraph_no'), conf: ix('speaker_confidence'), type: ix('line_type'), url: ix('source_doc_url')
+  }
+  const map = new Map()
+  for (const r of t.rows) {
+    const x = r.cells
+    const conf = x[c.conf] || ''
+    const type = x[c.type] || ''
+    const d = {
+      id: r.id, no: toNum(x[c.no]) ?? 0, speaker: (x[c.speaker] || '').trim() || 'ไม่ระบุผู้พูด', text: x[c.text] || '',
+      ctx: x[c.ctx] || '', para: x[c.para] || '', conf, type, url: x[c.url] || '',
+      unsure: /ต้องตรวจ|ตรวจทาน|อนุมาน/.test(conf),
+      mustCheck: /ต้องตรวจ/.test(conf),
+      quote: /อัญประกาศ/.test(type)
+    }
+    const k = x[c.scene]
+    if (!map.has(k)) map.set(k, [])
+    map.get(k).push(d)
+  }
+  for (const list of map.values()) list.sort((a, b) => a.no - b.no)
+  return map
+})
+
+// ชื่อเรื่องจากรหัส: Novels → Draft_Novel_Index (รวมรหัสเก่า เช่น S01 = Story 2 ลูเซี่ยน)
+function storyInfo (id) {
+  const nov = tables.value.novels?.rows.find(r => r.id === id)
+  if (nov) return { title: nov.cells[SHEETS.novels?.titleCol ?? 1] || id, sub: id }
+  const idx = tables.value.draftNovelIndex?.rows || []
+  const hit = idx.find(r => (r.cells[1] || '').split(/\s/)[0] === id) || idx.find(r => new RegExp(`\\b${id}-`).test(r.cells[5] || ''))
+  if (hit) return { title: hit.cells[2] || id, sub: `${id} · ${hit.cells[0]}${hit.cells[1] && !hit.cells[1].startsWith(id) ? ' · ' + hit.cells[1] : ''}` }
+  return { title: id, sub: '' }
+}
+// ชื่อเล่มและลิงก์ของเรื่องเรน (Draft_Ren_Cinematic_Index)
+function volumeInfo (storyId, vol) {
+  if (storyId !== 'NV01') return null
+  const r = tables.value.draftRenIndex?.rows.find(x => toNum(x.cells[0]) === vol)
+  if (!r) return null
+  return { name: r.cells[1], docs: [['ฉบับจัดซีน', r.cells[3]], ['ต้นฉบับอ้างอิง', r.cells[4]]].filter(([, u]) => /^https?:/.test(u || '')), note: r.cells[5] }
+}
+
+const allScenes = computed(() => useWeb.value ? webSceneList.value : sbSceneList.value)
+
+const webSceneList = computed(() => {
+  const t = webScenes.value
+  const ix = name => t.headers.findIndex(h => (h.full || h.th) === name)
+  const heads = t.headers.map(h => {
+    const k = h.full || h.th
+    return WEB_SKIP.has(k) ? null : { th: WEB_LABELS[k] || k, en: '', full: WEB_LABELS[k] || k, key: k }
+  })
+  const sb = new Map(sbRows.value.map(r => [r.id, r]))
+  return t.rows.map(row => {
+    const c = row.cells
+    const g = k => (c[ix(k)] || '').trim()
+    const t2 = parseSceneTitle(g('scene_title'))
+    const storyId = g('story_id') || 'ไม่ระบุเรื่อง'
+    const vol = toNum(g('volume_no'))
+    const chap = toNum(g('chapter_no'))
+    const order = toNum(g('scene_order'))
+    const dialogues = dialoguesByScene.value.get(row.id) || []
+    const inScene = charsOf(g('characters')).speakers
+    const speakers = [...new Set(dialogues.filter(d => !d.quote).map(d => d.speaker))]
+    // อารมณ์ไม่มีใน Draft_Web_Scenes → ใช้จาก Draft_Storyboards รหัสเดียวกัน
+    const sbr = sb.get(row.id)
+    const mood = sbr ? (sbr.cells[cols.value.mood] || '') : ''
+    const hs = heads.slice()
+    const cells = heads.map((h, i) => h ? c[i] : '')
+    if (mood) { hs.push({ th: 'อารมณ์ที่ต้องการ', en: '', full: 'อารมณ์ที่ต้องการ', key: 'mood' }); cells.push(mood) }
+    return {
+      row, storyKey: storyId, vol, chap, order,
+      no: t2.no || (order != null ? String(order) : ''),
+      place: t2.place || row.id, time: t2.time,
+      chapterTitle: t2.chapterTitle || (chap != null ? `บทที่ ${chap}` : ''),
+      chapterSub: '',
+      visual: g('visual_direction'), event: g('events_result'), mood,
+      speakers, mentioned: inScene.filter(n => !speakers.includes(n)),
+      dialogues, heads: hs, cells,
+      needs: g('needs_to_add'), dialogueStatus: g('dialogue_status'),
+      doc: g('source_doc_url'), status: g('draft_status') ? [g('draft_status')] : [],
+      searchText: (c.join(' ') + ' ' + dialogues.map(d => d.speaker + ' ' + d.text).join(' ')).toLowerCase()
+    }
+  })
+})
+
+// แบบเดิม: Draft_Storyboards
+// - "เรื่อง / บท": "NV01 เรน | SS1 เล่ม 1 บท 2" → เรื่อง = ส่วนแรก, เล่ม/บท จากส่วนที่เหลือ (หรือจากรหัส ...-V1-C02-...)
+const sbSceneList = computed(() => sbRows.value.map(row => {
+  const c = row.cells
+  const sp = splitParts(c[storyCol.value])
+  const rest = sp.slice(1).join(' ')
+  const vol = num(rest, /เล่ม\s*(\d+)/) ?? num(row.id, /-V(\d+)/i)
+  const chap = num(rest, /บท(?:ที่)?\s*(\d+)/) ?? num(row.id, /-C(\d+)/i)
+  const t2 = parseSceneTitle(c[sceneCol.value])
+  const statusCell = c[cols.value.status] || ''
+  const keep = headers.value.map((h, i) => (i !== 0 && i !== storyCol.value && i !== sceneCol.value) ? h : null)
   return {
-    row, storyTitle, vol, chap, no, place, time, visual,
-    volLabel: vol != null ? `เล่ม ${vol}` : '',
-    chapterTitle: chapterTitle || (chap != null ? `บทที่ ${chap}` : (sp.slice(1).join(' · ') || '')),
+    row, storyKey: sp[0] || 'ไม่ระบุเรื่อง', vol, chap, order: null,
+    no: t2.no, place: t2.place || c[cols.value.mood] || row.id, time: t2.time,
+    chapterTitle: t2.chapterTitle || (chap != null ? `บทที่ ${chap}` : (sp.slice(1).join(' · ') || '')),
     chapterSub: sp.slice(1).join(' · '),
-    mood: c[cols.value.mood] || '',
+    visual: c[cols.value.visual] || '', event: c[cols.value.event] || '', mood: c[cols.value.mood] || '',
     ...charsOf(c[cols.value.chars]),
-    event: c[cols.value.event] || ''
+    dialogues: [], heads: keep, cells: c, needs: '', dialogueStatus: '',
+    doc: statusCell.match(URL_RE)?.[0] || '',
+    status: [splitParts(statusCell.replace(URL_RE, ''))[0]].filter(Boolean),
+    searchText: c.join(' ').toLowerCase()
   }
 }))
+
 // ช่องตัวละคร → { speakers: [...], mentioned: [...] }
 // "ผู้พูด: บาร์น, เรน (ขึ้นบรรทัดใหม่) เอ่ยถึง: มีน่า, มอริส" หรือแบบเดิม "เรน / บาร์น" (= ผู้พูด)
 function charsOf (v) {
@@ -349,15 +495,15 @@ function charsOf (v) {
 const sceneLabel = s => 'ซีน ' + (s.no || s.row.id)
 // เหตุการณ์ที่ขึ้นต้นเหมือนภาพที่เห็น = ข้อความซ้ำ ไม่ต้องแสดงสองครั้ง
 const sameStart = (a, b) => !!b && a.slice(0, 40) === b.slice(0, 40)
+const docOf = scenes => scenes.map(s => s.doc).find(Boolean) || ''
+const byNum = (a, b) => (Number(a[0]) || 0) - (Number(b[0]) || 0)
 
-const docOf = scenes => scenes.map(s => (s.row.cells[cols.value.status] || '').match(URL_RE)?.[0]).find(Boolean) || ''
-
-// เรื่อง → เล่ม → บท (เรียงตามเลข; ลำดับซีนในบทตามชีต)
+// เรื่อง → เล่ม → บท → ซีน (เรียงตามเลข)
 const stories = computed(() => {
   const map = new Map()
   for (const sc of allScenes.value) {
-    if (!map.has(sc.storyTitle)) map.set(sc.storyTitle, [])
-    map.get(sc.storyTitle).push(sc)
+    if (!map.has(sc.storyKey)) map.set(sc.storyKey, [])
+    map.get(sc.storyKey).push(sc)
   }
   return [...map].map(([key, scenes]) => {
     const vmap = new Map()
@@ -366,31 +512,42 @@ const stories = computed(() => {
       if (!vmap.has(vk)) vmap.set(vk, [])
       vmap.get(vk).push(sc)
     }
-    const volumes = [...vmap].sort((a, b) => (Number(a[0]) || 0) - (Number(b[0]) || 0)).map(([vk, vs]) => {
+    const volumes = [...vmap].sort(byNum).map(([vk, vs]) => {
       const cmap = new Map()
       for (const sc of vs) {
         const ck = sc.chap != null ? String(sc.chap) : sc.chapterSub || '-'
         if (!cmap.has(ck)) cmap.set(ck, [])
         cmap.get(ck).push(sc)
       }
-      const chapters = [...cmap].sort((a, b) => (Number(a[0]) || 0) - (Number(b[0]) || 0)).map(([ck, cs]) => ({
-        key: vk + '|' + ck,
-        title: cs[0].chapterTitle || 'ไม่ระบุบท',
-        sub: cs[0].chapterSub,
-        doc: docOf(cs),
-        speakers: [...new Set(cs.flatMap(x => x.speakers))],
-        mentioned: [...new Set(cs.flatMap(x => x.mentioned))].filter(n => !cs.some(x => x.speakers.includes(n))),
-        moods: cs.map(x => x.mood).filter(Boolean),
-        scenes: cs
-      }))
-      return { key: vk, no: vk !== '-' ? Number(vk) : null, label: vk !== '-' ? `เล่ม ${vk}` : 'ไม่ระบุเล่ม', chapters, scenes: chapters.flatMap(c => c.scenes) }
+      const chapters = [...cmap].sort(byNum).map(([ck, cs]) => {
+        if (cs.every(x => x.order != null)) cs = [...cs].sort((a, b) => a.order - b.order)
+        return {
+          key: vk + '|' + ck,
+          title: cs[0].chapterTitle || 'ไม่ระบุบท',
+          sub: cs[0].chapterSub,
+          doc: docOf(cs),
+          speakers: [...new Set(cs.flatMap(x => x.speakers))],
+          mentioned: [...new Set(cs.flatMap(x => x.mentioned))].filter(n => !cs.some(x => x.speakers.includes(n))),
+          moods: cs.map(x => x.mood).filter(Boolean),
+          lines: cs.reduce((a, x) => a + x.dialogues.length, 0),
+          scenes: cs
+        }
+      })
+      const no = vk !== '-' ? Number(vk) : null
+      const info = no != null ? volumeInfo(key, no) : null
+      return {
+        key: vk, no, info,
+        label: no != null ? `เล่ม ${vk}` : 'ไม่ระบุเล่ม',
+        name: info?.name || '',
+        chapters, scenes: chapters.flatMap(c => c.scenes)
+      }
     })
-    const statusCells = scenes.map(s => s.row.cells[cols.value.status] || '')
-    // ป้ายสถานะ = ส่วนแรกก่อน "|" (เช่น DRAFT — NOT CANON)
-    const status = [...new Set(statusCells.map(v => splitParts(v.replace(URL_RE, ''))[0] || '').filter(Boolean))]
+    const info = useWeb.value ? storyInfo(key) : { title: key, sub: '' }
     return {
-      key, title: key, volumes, status,
+      key, title: info.title, sub: info.sub, volumes,
+      status: [...new Set(scenes.flatMap(s => s.status))],
       scenes: volumes.flatMap(v => v.scenes),
+      lines: scenes.reduce((a, s) => a + s.dialogues.length, 0),
       chapterCount: volumes.reduce((a, v) => a + v.chapters.length, 0)
     }
   })
@@ -400,12 +557,23 @@ const search = ref('')
 // กรองตามตัวละคร (?char=ชื่อ) — ซีนที่ตัวละครนี้พูดหรือถูกเอ่ยถึง
 const charFilter = computed(() => route.query.char || null)
 function setChar (name) { router.replace({ query: { ...route.query, char: name || undefined } }) }
+// ตัวกรองงานตรวจ (?review=...) ตามคู่มือ: ผู้พูดไม่ชัด / ยังไม่มีบทสนทนา / คำในอัญประกาศ / มีข้อเสนอให้เพิ่ม
+const REVIEW_OPTIONS = [
+  { value: 'unsure', label: 'มีบรรทัดที่ต้องตรวจผู้พูด', test: sc => sc.dialogues.some(d => d.mustCheck) },
+  { value: 'inferred', label: 'มีผู้พูดที่อนุมาน / ตรวจทาน', test: sc => sc.dialogues.some(d => d.unsure) },
+  { value: 'quote', label: 'มีคำในอัญประกาศที่ต้องแยก', test: sc => sc.dialogues.some(d => d.quote) },
+  { value: 'nodialogue', label: 'ยังไม่มีบทสนทนา', test: sc => !sc.dialogues.length },
+  { value: 'needs', label: 'มีข้อเสนอให้เพิ่มหรือทบทวน', test: sc => !!sc.needs }
+]
+const reviewFilter = computed(() => route.query.review || null)
+function setReview (v) { router.replace({ query: { ...route.query, review: v || undefined } }) }
 const match = sc => {
   const s = (search.value || '').toLowerCase()
   if (charFilter.value && !sc.speakers.includes(charFilter.value) && !sc.mentioned.includes(charFilter.value)) return false
-  return !s || sc.row.cells.some(c => c.toLowerCase().includes(s))
+  if (reviewFilter.value && !REVIEW_OPTIONS.find(o => o.value === reviewFilter.value)?.test(sc)) return false
+  return !s || sc.searchText.includes(s)
 }
-const filtering = computed(() => !!search.value || !!charFilter.value)
+const filtering = computed(() => !!search.value || !!charFilter.value || !!reviewFilter.value)
 
 // รายชื่อตัวละครในเรื่องที่เปิด เรียงตามจำนวนซีน (พูด + ถูกเอ่ยถึง)
 const charOptions = computed(() => {
@@ -483,10 +651,30 @@ function collapseAll () { expanded.value = new Set() }
 const DETAIL_KEY = 'novel-master:storyboard-detail'
 const detailed = ref((() => { try { return localStorage.getItem(DETAIL_KEY) !== '0' } catch { return true } })())
 watch(detailed, v => { try { localStorage.setItem(DETAIL_KEY, v ? '1' : '0') } catch { /* ignore */ } })
+let focusKeys = null
 watch(() => currentStory.value?.key, () => {
   const v = currentVol.value
-  expanded.value = new Set(v ? ['v' + v.key] : [])
+  expanded.value = focusKeys || new Set(v ? ['v' + v.key] : [])
+  focusKeys = null
 }, { immediate: true })
+// ?focus=รหัสซีน → เปิดเรื่อง/เล่ม/บท และแตกซีนนั้นใน Tree
+watch([() => route.query.focus, stories], ([id]) => {
+  if (!id) return
+  for (const s of stories.value) {
+    for (const v of s.volumes) {
+      const ch = v.chapters.find(c => c.scenes.some(x => x.row.id === id))
+      if (!ch) continue
+      view.value = 'tree'
+      focusKeys = new Set(['v' + v.key, 'c' + ch.key, 's' + id])
+      router.replace({ query: { story: s.key, vol: v.key } }).then(() => {
+        expanded.value = new Set(['v' + v.key, 'c' + ch.key, 's' + id])
+        setTimeout(() => document.querySelector(`[data-scene="${id}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }), 150)
+      })
+      return
+    }
+  }
+}, { immediate: true })
+
 const treeVolumes = computed(() => (currentStory.value?.volumes || [])
   .map(v => {
     const chapters = v.chapters.map(ch => ({ ...ch, scenes: ch.scenes.filter(match) })).filter(ch => ch.scenes.length)
@@ -501,13 +689,14 @@ function step (d) {
 const ICONS = [
   [/ตัดภาพ|กล้อง/, 'movie'], [/ผู้ชมเห็น|ภาพ/, 'visibility'], [/บทสนทนาสำคัญ/, 'format_quote'],
   [/เสียง|บทสนทนา/, 'record_voice_over'], [/ตัวละคร|ผู้พูด/, 'groups'], [/อารมณ์/, 'mood'],
-  [/เปิดเผย|ซ่อน/, 'visibility_off'], [/เหตุการณ์|ผลลัพธ์/, 'event'], [/เหตุ|ส่งไม้/, 'east'], [/สถานะ|ต้นฉบับ/, 'flag']
+  [/เปิดเผย|ซ่อน/, 'visibility_off'], [/เหตุการณ์|ผลลัพธ์/, 'event'], [/จุดประสงค์/, 'track_changes'],
+  [/ทบทวน|หมายเหตุ/, 'rate_review'], [/สถานะบทสนทนา/, 'fact_check'], [/เหตุ|ส่งไม้/, 'east'], [/สถานะ|ต้นฉบับ/, 'flag']
 ]
 const sceneFields = computed(() => {
   if (!scene.value) return []
-  const c = scene.value.row.cells
-  return headers.value.map((h, i) => ({ h, i, v: (c[i] || '').trim() }))
-    .filter(f => f.i !== 0 && f.i !== storyCol.value && f.i !== sceneCol.value && f.v)
+  const c = scene.value.cells
+  return scene.value.heads.map((h, i) => ({ h, i, v: (c[i] || '').trim() }))
+    .filter(f => f.h && f.v)
     .map(f => {
       // "ฉบับจัดซีน: https://... | ต้นฉบับอ้างอิง: https://..." → ปุ่มลิงก์ตามชื่อที่เขียนไว้หน้าลิงก์
       const links = []
@@ -622,7 +811,9 @@ function fieldNode (h, v, path, key) {
   // ตัวละคร / ผู้พูด → ทีละคน
   if (/ตัวละคร|ผู้พูด/.test(name)) {
     const { speakers, mentioned } = charsOf(v)
-    const people = [...speakers.map(n => [n, 'ผู้พูด']), ...mentioned.map(n => [n, 'ถูกเอ่ยถึง'])]
+    // ช่อง "ตัวละครในซีน" ไม่ได้บอกว่าใครพูด → ใช้คำว่า "ในซีน"
+    const role = /ผู้พูด\s*[:：]/.test(v) || !/ในซีน/.test(name) ? 'ผู้พูด' : 'ในซีน'
+    const people = [...speakers.map(n => [n, role]), ...mentioned.map(n => [n, 'ถูกเอ่ยถึง'])]
     if (people.length) {
       return {
         key: 'f:' + key, kind: 'field', ...head, text: people.map(p => p[0]).join(', '), count: people.length,
@@ -644,11 +835,64 @@ function fieldNode (h, v, path, key) {
   return { ...partNode(v, path, key, head), key: 'f:' + key, kind: 'field' }
 }
 
+// บรรทัดบทสนทนา (Draft_Scene_Dialogues) → กดดูบริบท ความมั่นใจผู้พูด ประเภท ต้นฉบับ และโปรไฟล์ผู้พูด
+function lineNode (d, path) {
+  const id = characterIdOf(d.speaker)
+  // context_or_action มี "|" แทนตำแหน่งคำพูด เช่น "| หญิงสาวถามสามี" = คำพูดอยู่ก่อนคำบรรยาย
+  const ctx = d.ctx.replace(/\s*\|\s*/, ' 【คำพูด】 ').trim()
+  const flags = [d.mustCheck ? 'ต้องตรวจผู้พูด' : d.unsure ? 'ผู้พูดอนุมาน' : '', d.quote ? 'คำในอัญประกาศ' : ''].filter(Boolean)
+  const kids = [
+    ctx && { key: 'x:' + d.id + ':ctx', kind: 'part', icon: 'theater_comedy', label: 'บริบท / การกระทำ', text: ctx },
+    d.conf && { key: 'x:' + d.id + ':conf', kind: 'part', icon: d.unsure ? 'help_outline' : 'verified', label: 'ที่มาของผู้พูด', text: d.conf },
+    d.type && { key: 'x:' + d.id + ':type', kind: 'part', icon: 'label', label: 'ประเภทบรรทัด', text: d.type },
+    d.url && { key: 'x:' + d.id + ':src', kind: 'link', icon: 'description', label: 'ต้นฉบับ', text: d.para ? `ย่อหน้าที่ ${d.para}` : 'เปิดต้นฉบับ', url: d.url },
+    id && !path.includes(id) && entityNode(id, path, 'โปรไฟล์ผู้พูด')
+  ].filter(Boolean)
+  return {
+    key: 'l:' + d.id, kind: 'line' + (d.unsure ? ' unsure' : '') + (d.quote ? ' quote' : ''),
+    icon: d.mustCheck ? 'report' : d.quote ? 'format_quote' : 'chat_bubble_outline',
+    label: `${d.no}. ${d.speaker}${flags.length ? ' · ' + flags.join(' · ') : ''}`,
+    text: `“${d.text}”`, children: () => kids
+  }
+}
+
+function dialogueNode (sc) {
+  const lines = sc.dialogues
+  const path = [sc.row.id]
+  const groups = new Map()
+  for (const d of lines) {
+    if (!groups.has(d.speaker)) groups.set(d.speaker, [])
+    groups.get(d.speaker).push(d)
+  }
+  const check = lines.filter(d => d.mustCheck).length
+  const quotes = lines.filter(d => d.quote).length
+  return {
+    key: 'd:' + sc.row.id, kind: 'field dialog', icon: 'forum',
+    label: 'บทสนทนา (แยกแถว)', count: lines.length,
+    text: [...groups].map(([who, ls]) => `${who} ${ls.length}`).join(' · '),
+    sub: [check && `ต้องตรวจผู้พูด ${check} บรรทัด`, quotes && `คำในอัญประกาศ ${quotes}`].filter(Boolean).join(' · '),
+    children: () => [
+      { key: 'd:' + sc.row.id + ':all', kind: 'field', icon: 'format_list_numbered', label: 'ตามลำดับ', count: lines.length,
+        text: `${lines[0].speaker}: “${lines[0].text}” …`, children: () => lines.map(d => lineNode(d, path)) },
+      ...[...groups].map(([who, ls]) => {
+        const id = characterIdOf(who)
+        return {
+          key: 'd:' + sc.row.id + ':' + who, kind: 'person', icon: 'record_voice_over', label: 'ผู้พูด', text: who, count: ls.length,
+          children: () => [...ls.map(d => lineNode(d, path)), ...(id ? [entityNode(id, path, 'โปรไฟล์ตัวละคร')] : [])]
+        }
+      })
+    ]
+  }
+}
+
 function sceneNodes (sc) {
-  const c = sc.row.cells
-  return headers.value.map((h, i) => ({ h, i, v: (c[i] || '').trim() }))
-    .filter(f => f.v && f.i !== 0 && f.i !== storyCol.value && f.i !== sceneCol.value)
+  const c = sc.cells
+  const fields = sc.heads.map((h, i) => ({ h, i, v: (c[i] || '').trim() }))
+    .filter(f => f.h && f.v && !(f.h.key === 'location_time' && f.v === (sc.row.cells[5] || '').trim()))
     .map(f => fieldNode(f.h, f.v, [sc.row.id], sc.row.id + ':' + f.i))
+  // บทสนทนาต่อจาก "ภาพที่ผู้ชมเห็น"
+  if (sc.dialogues.length) fields.splice(Math.min(1, fields.length), 0, dialogueNode(sc))
+  return fields
 }
 
 // ปุ่มลูกศร ← → เลื่อนซีนตอนเปิดรายละเอียด
@@ -702,6 +946,8 @@ $mid: 26px;
 .scene-dialog { width: 760px; max-width: 95vw; border-radius: 14px; }
 .scene-field { padding: 10px 0; }
 .scene-field + .scene-field { border-top: 1px solid var(--line); }
+.dlg-line { display: flex; gap: 10px; padding: 4px 0; font-size: 14px; line-height: 1.55; }
+.dlg-who { flex: none; width: 110px; color: var(--text-2); font-weight: 500; display: inline-flex; align-items: flex-start; }
 </style>
 
 <style lang="scss">
@@ -733,6 +979,10 @@ $line: 1px solid rgba(160, 160, 160, .35);
 .ht-data.open { border-color: rgba(192, 138, 106, .55); }
 .ht-data.entity { border-color: rgba(155, 123, 181, .55); }
 .ht-data.person { width: 240px; }
+.ht-data.line { width: 340px; }
+.ht-data.line.unsure { border-left: 3px solid rgba(230, 180, 80, .7); }
+.ht-data.line.quote { border-style: dashed; }
+.ht-data.dialog { border-color: rgba(120, 170, 200, .5); }
 .ht-data.link { width: 240px; }
 .ht-data__label { font-size: 11.5px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 2px; }
 .ht-data__count {

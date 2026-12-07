@@ -182,10 +182,11 @@ export const SHEETS = {
     optional: true,
     expectHeader: /^draft\s*id/i
   },
-  draftStory01: {
-    sheet: 'Draft_Story_01',
-    label: 'ร่าง: Story 01',
-    en: 'Draft · Story 01',
+  // ชื่อแท็บเดิม Draft_Story_01 → เปลี่ยนเป็น Draft_Story_02 (เรื่องของลูเซี่ยน · รหัส S01-... คงไว้เป็นรหัสเก่า)
+  draftStory02: {
+    sheet: 'Draft_Story_02',
+    label: 'ร่าง: Story 02',
+    en: 'Draft · Story 02 (Lucien)',
     icon: 'edit_note',
     color: 'plum',
     titleCol: 2,
@@ -194,6 +195,94 @@ export const SHEETS = {
     groupCol: 1,
     optional: true,
     expectHeader: /^draft\s*id/i
+  },
+  draftNovelIndex: {
+    sheet: 'Draft_Novel_Index',
+    label: 'ร่าง: ลำดับนิยาย',
+    en: 'Draft · Novel Index',
+    icon: 'format_list_numbered',
+    color: 'plum',
+    titleCol: 2,
+    subtitleCols: [3, 5],
+    chipCols: [0, 1, 6],
+    optional: true,
+    expectHeader: /^ลำดับเผยแพร่/
+  },
+  draftMonsters: {
+    sheet: 'Draft_Monsters',
+    label: 'ร่าง: ปีศาจ',
+    en: 'Draft · Monsters',
+    icon: 'pest_control',
+    color: 'plum',
+    titleCol: 1,
+    subtitleCols: [2],
+    chipCols: [3, 4],
+    optional: true,
+    expectHeader: /^monster\s*id/i
+  },
+  draftDemonRanks: {
+    sheet: 'Draft_Demon_Ranks',
+    label: 'ร่าง: ระดับปีศาจ',
+    en: 'Draft · Demon Ranks',
+    icon: 'stairs',
+    color: 'plum',
+    titleCol: 2,
+    subtitleCols: [3],
+    chipCols: [1],
+    optional: true,
+    expectHeader: /^รหัสระดับ/
+  },
+  draftPowerRanks: {
+    sheet: 'Draft_Power_Ranks',
+    label: 'ร่าง: ระดับพลัง',
+    en: 'Draft · Power Ranks',
+    icon: 'leaderboard',
+    color: 'plum',
+    titleCol: 3,
+    subtitleCols: [4],
+    chipCols: [1, 2],
+    groupCol: 1,
+    optional: true,
+    expectHeader: /^id$/i
+  },
+  draftRenIndex: {
+    sheet: 'Draft_Ren_Cinematic_Index',
+    label: 'ร่าง: ฉบับจัดซีนของเรน',
+    en: 'Draft · Ren Cinematic Index',
+    icon: 'video_library',
+    color: 'plum',
+    titleCol: 1,
+    subtitleCols: [2, 5],
+    chipCols: [0],
+    optional: true,
+    expectHeader: /^เล่ม$/
+  },
+  // ---- ข้อมูลของหน้าสตอรีบอร์ด (ตามแท็บ Draft_Web_Display_Guide) — ไม่มีเมนูของตัวเอง ----
+  webScenes: {
+    sheet: 'Draft_Web_Scenes',
+    label: 'ร่าง: ซีนสำหรับเว็บ',
+    en: 'Draft · Web Scenes',
+    icon: 'movie_filter',
+    color: 'plum',
+    titleCol: 5,
+    subtitleCols: [7],
+    chipCols: [1],
+    optional: true,
+    hidden: true,
+    expectHeader: /^scene_id$/i
+  },
+  sceneDialogues: {
+    sheet: 'Draft_Scene_Dialogues',
+    label: 'ร่าง: บทสนทนาในซีน',
+    en: 'Draft · Scene Dialogues',
+    icon: 'forum',
+    color: 'plum',
+    titleCol: 7,
+    subtitleCols: [8],
+    chipCols: [6, 1],
+    optional: true,
+    hidden: true,
+    expectHeader: /^dialogue_id$/i
   },
   draftStoryboards: {
     sheet: 'Draft_Storyboards',
@@ -246,4 +335,4 @@ export const SHEETS = {
 
 // รูปแบบรหัสที่ใช้อ้างอิงข้ามตาราง เช่น B-001 (ศึก), CF-001 (ข้อเท็จจริง), EV-NV01-S1V1C03 (เหตุการณ์), CON-001, ISL01-MC, LND01, RFT01, MON-001, RAC01, FAC03, SRC-TEC, TEC-001, GLB-FAC01
 export const ID_PATTERN =
-  /\b(?:(?:S|NV)\d{2}-SB\d{2,3}|NV\d{2}-V\d+-C\d+-SC\d+|NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|(?:ISL|LND|RFT)\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC|MON|CF|CON|IMG)-\d{3}|B-\d{3}|DH-\d{3}|S\d{2}-\d{3}|(?:[A-Z]{2}\d{2}|DH)-CHAR\d{2}|EV-NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?)\b/g
+  /\b(?:(?:S|NV)\d{2}-SB\d{2,3}(?:-L\d{3})?|NV\d{2}-V\d+-C\d+-SC\d+(?:-L\d{3})?|DS\d{2}-MON\d{3}|DEM-R\d+|DEM-OVER|DEMON-OFFICE|MON-EX|UPS-(?:RULE|SUB)|(?:UPS|DEM|DRA|HUM|CEL|MONMAP|SKILL|COMPARE|CROSS)-\d+|S\d{2}-D\d{3}|NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?|GLB-[A-Z]{3}\d{2}|(?:ISL|LND|RFT)\d{2}(?:-[A-Z]{2,4}\d*)?|RAC\d{2}|FAC\d{2}|LNK\d{2}|SRC-[A-Z]{3}|(?:MNA|AUR|DIV|VOD|TEC|MON|CF|CON|IMG)-\d{3}|B-\d{3}|DH-\d{3}|S\d{2}-\d{3}|(?:[A-Z]{2}\d{2}|DH)-CHAR\d{2}|EV-NV\d{2}(?:-S\d+(?:V\d+)?(?:C\d+)?)?)\b/g
