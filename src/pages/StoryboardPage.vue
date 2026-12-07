@@ -24,6 +24,7 @@
         </q-btn-toggle>
       </div>
       <div v-if="story && view === 'tree'" class="col-auto">
+        <q-toggle v-model="detailed" dense label="รายละเอียด" class="q-mr-sm" />
         <q-btn flat dense no-caps icon="unfold_more" label="ขยาย" @click="expandAll" />
         <q-btn flat dense no-caps icon="unfold_less" label="ยุบ" @click="collapseAll" />
       </div>
@@ -87,10 +88,14 @@
               <div v-if="isOpen('v' + v.key)" class="ht-children">
                 <div v-for="ch in v.chapters" :key="ch.key" class="ht-branch">
                   <div class="ht-item">
-                    <div class="ht-node ht-ch" :class="{ open: isOpen('c' + ch.key) }" @click="toggle('c' + ch.key)">
+                    <div class="ht-node ht-ch" :class="{ open: isOpen('c' + ch.key), detailed }" @click="toggle('c' + ch.key)">
                       <div class="col" style="min-width: 0">
-                        <div class="ellipsis text-weight-medium">{{ ch.title }}</div>
-                        <div class="text-caption text-grey">{{ ch.scenes.length }} ซีน</div>
+                        <div :class="detailed ? 'text-weight-medium' : 'ellipsis text-weight-medium'">{{ ch.title }}</div>
+                        <div class="text-caption text-grey">{{ ch.scenes.length }} ซีน<span v-if="detailed && ch.sub"> · {{ ch.sub }}</span></div>
+                        <template v-if="detailed">
+                          <div v-if="ch.speakers.length" class="ht-meta"><q-icon name="groups" size="14px" /> {{ ch.speakers.join(', ') }}</div>
+                          <div v-if="ch.moods.length" class="ht-meta clamp-3"><q-icon name="mood" size="14px" /> {{ ch.moods.join(' → ') }}</div>
+                        </template>
                       </div>
                       <q-btn v-if="ch.doc" flat round dense size="sm" color="clay" icon="description" :href="ch.doc" target="_blank" rel="noopener" @click.stop>
                         <q-tooltip>ต้นฉบับ</q-tooltip>
@@ -99,13 +104,21 @@
                     </div>
                     <div v-if="isOpen('c' + ch.key)" class="ht-children">
                       <div v-for="sc in ch.scenes" :key="sc.row.id" class="ht-branch">
-                        <div class="ht-node ht-scene" @click="openScene(sc.row.id, v.key)">
-                          <span class="scene-no scene-no--xs">{{ sc.no || '–' }}</span>
-                          <div class="col q-ml-sm" style="min-width: 0">
-                            <div class="ellipsis">{{ sc.place }}</div>
-                            <div class="text-caption text-grey ellipsis">{{ sc.time || sc.mood }}</div>
+                        <div class="ht-node ht-scene" :class="{ detailed }" @click="openScene(sc.row.id, v.key)">
+                          <div class="row no-wrap items-center full-width">
+                            <span class="scene-no scene-no--xs">{{ sc.no || '–' }}</span>
+                            <div class="col q-ml-sm" style="min-width: 0">
+                              <div class="ellipsis text-weight-medium">{{ sc.place }}</div>
+                              <div class="text-caption text-grey ellipsis">{{ detailed ? [sc.time, sc.row.id].filter(Boolean).join(' · ') : (sc.time || sc.mood) }}</div>
+                            </div>
                           </div>
-                          <q-tooltip v-if="sc.visual" max-width="360px" anchor="center right" self="center left">{{ sc.visual }}</q-tooltip>
+                          <template v-if="detailed">
+                            <div v-if="sc.visual" class="ht-text clamp-3"><q-icon name="visibility" size="14px" class="ht-ic" />{{ sc.visual }}</div>
+                            <div v-if="sc.event && !sameStart(sc.event, sc.visual)" class="ht-text clamp-2"><q-icon name="event" size="14px" class="ht-ic" />{{ sc.event }}</div>
+                            <div v-if="sc.speakers" class="ht-meta ellipsis"><q-icon name="groups" size="14px" /> {{ sc.speakers }}</div>
+                            <div v-if="sc.mood" class="ht-meta ellipsis"><q-icon name="mood" size="14px" /> {{ sc.mood }}</div>
+                          </template>
+                          <q-tooltip v-else-if="sc.visual" max-width="360px" anchor="center right" self="center left">{{ sc.visual }}</q-tooltip>
                         </div>
                       </div>
                     </div>
@@ -226,6 +239,8 @@ const sceneCol = computed(() => def.value.titleCol ?? 2)
 const colOf = re => headers.value.findIndex(h => re.test(h.full || h.th))
 const cols = computed(() => ({
   visual: colOf(/ผู้ชมเห็น|ภาพ/),
+  chars: colOf(/ตัวละคร|ผู้พูด/),
+  event: colOf(/เหตุการณ์ที่เกิด|ผลลัพธ์/),
   mood: colOf(/อารมณ์/),
   status: colOf(/สถานะ|ต้นฉบับ/)
 }))
@@ -264,10 +279,22 @@ const allScenes = computed(() => rows.value.map(row => {
     volLabel: vol != null ? `เล่ม ${vol}` : '',
     chapterTitle: chapterTitle || (chap != null ? `บทที่ ${chap}` : (sp.slice(1).join(' · ') || '')),
     chapterSub: sp.slice(1).join(' · '),
-    mood: c[cols.value.mood] || ''
+    mood: c[cols.value.mood] || '',
+    speakers: speakersOf(c[cols.value.chars]),
+    event: c[cols.value.event] || ''
   }
 }))
+// "ผู้พูด: บาร์น, เรน (ขึ้นบรรทัดใหม่) เอ่ยถึง: ..." → "บาร์น, เรน" ; "เรน / บาร์น" → "เรน, บาร์น"
+function speakersOf (v) {
+  const t = (v || '').trim()
+  if (!t) return ''
+  const m = t.match(/ผู้พูด\s*[:：]\s*([^\n]+)/)
+  const raw = m ? m[1] : t.split('\n')[0]
+  return raw.split(/\s*[,/、]\s*/).map(x => x.trim()).filter(Boolean).join(', ')
+}
 const sceneLabel = s => 'ซีน ' + (s.no || s.row.id)
+// เหตุการณ์ที่ขึ้นต้นเหมือนภาพที่เห็น = ข้อความซ้ำ ไม่ต้องแสดงสองครั้ง
+const sameStart = (a, b) => !!b && a.slice(0, 40) === b.slice(0, 40)
 
 const docOf = scenes => scenes.map(s => (s.row.cells[cols.value.status] || '').match(URL_RE)?.[0]).find(Boolean) || ''
 
@@ -297,6 +324,8 @@ const stories = computed(() => {
         title: cs[0].chapterTitle || 'ไม่ระบุบท',
         sub: cs[0].chapterSub,
         doc: docOf(cs),
+        speakers: [...new Set(cs.flatMap(x => x.speakers ? x.speakers.split(', ') : []))],
+        moods: cs.map(x => x.mood).filter(Boolean),
         scenes: cs
       }))
       return { key: vk, no: vk !== '-' ? Number(vk) : null, label: vk !== '-' ? `เล่ม ${vk}` : 'ไม่ระบุเล่ม', chapters, scenes: chapters.flatMap(c => c.scenes) }
@@ -366,6 +395,9 @@ function expandAll () {
   expanded.value = new Set(keys)
 }
 function collapseAll () { expanded.value = new Set() }
+const DETAIL_KEY = 'novel-master:storyboard-detail'
+const detailed = ref((() => { try { return localStorage.getItem(DETAIL_KEY) !== '0' } catch { return true } })())
+watch(detailed, v => { try { localStorage.setItem(DETAIL_KEY, v ? '1' : '0') } catch { /* ignore */ } })
 watch(() => currentStory.value?.key, () => {
   const v = currentVol.value
   expanded.value = new Set(v ? ['v' + v.key] : [])
@@ -450,7 +482,13 @@ $line: 1px solid rgba(160, 160, 160, .35);
 .ht-root { min-width: 160px; border-color: var(--q-plum, #9b7bb5); }
 .ht-vol.open, .ht-ch.open { border-color: rgba(192, 138, 106, .55); }
 .ht-ch { width: 260px; gap: 4px; }
+.ht-ch.detailed { width: 300px; align-items: flex-start; }
 .ht-scene { width: 240px; padding: 6px 10px; }
+.ht-scene.detailed { width: 400px; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 12px; }
+.ht-text { font-size: 13px; line-height: 1.5; color: var(--text-1, inherit); }
+.ht-meta { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.ht-ic { margin-right: 4px; vertical-align: -2px; opacity: .7; }
+.clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .scene-no.scene-no--xs { min-width: 30px; height: 30px; font-size: .85rem; border-radius: 8px; }
 .chapter-head { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .scene-no {
