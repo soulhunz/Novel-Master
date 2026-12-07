@@ -148,7 +148,9 @@ section { scroll-margin-top: 70px; }
   border: 1px solid var(--line); color: var(--text-2); font-size: 13px;
 }
 .toc {
-  position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto;
+  position: sticky; top: 64px;
+  max-height: calc(100vh - 84px); max-height: calc(100dvh - 84px);
+  overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px;
   display: flex; flex-direction: column; font-size: 13.5px;
   a { cursor: pointer; padding: 3px 6px; border-radius: 6px; color: var(--text-2); }
   a:hover { background: var(--hover); color: var(--text); }
