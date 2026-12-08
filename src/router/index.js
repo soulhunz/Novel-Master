@@ -17,6 +17,7 @@ export default createRouter({
       component: MainLayout,
       children: [
         { path: '', name: 'home', component: () => import('@/pages/HomePage.vue') },
+        { path: 'ai-workspace', name: 'aiWorkspace', component: () => import('@/pages/AiWorkspacePage.vue') },
         { path: 'novels', name: 'novels', component: () => import('@/pages/NovelsPage.vue') },
         { path: 'novel/:id', name: 'novel', component: () => import('@/pages/NovelPage.vue'), props: true },
         { path: 'read/:vol/:ch?', name: 'read', component: () => import('@/pages/ReaderPage.vue'), props: true },

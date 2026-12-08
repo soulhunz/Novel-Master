@@ -7,12 +7,12 @@
 
     <template v-else>
       <!-- หัวเรื่อง -->
-      <div class="row no-wrap q-gutter-lg q-mb-lg">
-        <EntityImage :src="rowImage(novel, novelHeaders)" icon="auto_stories" width="140px" icon-size="40px" />
-        <div class="col" style="max-width: 860px">
+      <div class="novel-header q-mb-lg">
+        <EntityImage :src="rowImage(novel, novelHeaders)" icon="auto_stories" :width="$q.screen.lt.md ? '76px' : '140px'" icon-size="40px" />
+        <div class="novel-heading">
           <div class="field-label">{{ novel.id }}</div>
-          <div class="page-title" style="font-size: 1.8rem">{{ novel.cells[NV.title] }}</div>
-          <div class="q-gutter-xs q-my-sm">
+          <div class="page-title novel-title">{{ novel.cells[NV.title] }}</div>
+          <div class="novel-badges q-my-sm">
             <q-badge v-if="novel.cells[NV.genre]" outline color="clay" :label="novel.cells[NV.genre]" />
             <q-badge v-if="novel.cells[NV.status]" class="soft-badge" :label="novel.cells[NV.status]" />
           </div>
@@ -36,6 +36,25 @@
           style="border-bottom: 1px solid var(--line)">
           <q-tab v-for="s in seasons" :key="s.key" :name="s.key" :label="s.key" />
         </q-tabs>
+
+        <form v-if="current.volumes.length" class="lt-md mobile-toc q-mb-lg" aria-label="สารบัญ" @submit.prevent="jumpToSelection">
+          <label>
+            <span class="field-label">เล่ม</span>
+            <select v-model="mobileVolume" @change="mobileChapter = ''">
+              <option v-for="v in current.volumes" :key="v.key" :value="v.key">{{ volLabel(v) }}</option>
+            </select>
+          </label>
+          <label v-if="mobileChapters.length">
+            <span class="field-label">ตอน</span>
+            <select v-model="mobileChapter">
+              <option value="">ต้นเล่ม</option>
+              <option v-for="c in mobileChapters" :key="chAnchor(selectedVolume, c)" :value="chAnchor(selectedVolume, c)">
+                ตอนที่ {{ c.cells[PL.chapter] }} {{ c.cells[PL.title] }}
+              </option>
+            </select>
+          </label>
+          <q-btn type="submit" outline no-caps color="clay" icon="arrow_downward" label="ไปที่รายการที่เลือก" />
+        </form>
 
         <div class="row q-col-gutter-xl">
           <!-- สารบัญ -->
@@ -136,16 +155,46 @@ const chNum = c => { const m = (c.cells[PL.chapter] || '').match(/\d+/); return 
 const chAnchor = (v, c) => `c-${v.key}-${c.cells[PL.chapter]}`
 // เล่มที่เปิดในสารบัญ (เริ่มที่เล่มแรกของซีซัน)
 const openVol = ref('')
-watch(current, c => { openVol.value = c.volumes[0]?.key || '' }, { immediate: true })
+const mobileVolume = ref('')
+const mobileChapter = ref('')
+const selectedVolume = computed(() => current.value.volumes.find(v => v.key === mobileVolume.value))
+const mobileChapters = computed(() => selectedVolume.value?.chapters || [])
+watch(current, c => {
+  openVol.value = c.volumes[0]?.key || ''
+  mobileVolume.value = openVol.value
+  mobileChapter.value = ''
+}, { immediate: true })
 function toggleVol (v) {
   const opening = openVol.value !== v.key
   openVol.value = opening ? v.key : ''
   if (opening) scrollTo(`v-${v.key}`)
 }
-const scrollTo = id =>document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+const scrollTo = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+function jumpToSelection () {
+  if (selectedVolume.value) scrollTo(mobileChapter.value || `v-${selectedVolume.value.key}`)
+}
 </script>
 
 <style scoped lang="scss">
+.novel-header { display: flex; align-items: flex-start; gap: clamp(12px, 3vw, 24px); }
+.novel-heading { min-width: 0; max-width: 860px; overflow-wrap: anywhere; }
+.novel-title { font-size: clamp(1.2rem, 4.5vw, 1.8rem); }
+.novel-badges {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  .q-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
+.mobile-toc {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  .q-btn { grid-column: 1 / -1; min-height: 44px; }
+  select {
+    display: block; width: 100%; min-width: 0; min-height: 44px; padding: 8px;
+    border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--text); font: inherit; font-size: 16px;
+    text-overflow: ellipsis;
+  }
+}
+:global(.body--dark) .mobile-toc select { color-scheme: dark; }
 .reading { max-width: 860px; line-height: 1.8; }
 .vol-title {
   font-size: 1.25rem; font-weight: 600; padding-bottom: 6px; margin-bottom: 12px;

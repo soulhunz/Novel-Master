@@ -20,7 +20,11 @@
           <q-tooltip>สลับโหมดสว่าง/มืด</q-tooltip>
         </q-btn>
         <q-btn flat round icon="refresh" :loading="state.loading" @click="refresh">
-          <q-tooltip>ดึงข้อมูลล่าสุดจาก Google Sheet</q-tooltip>
+          <q-tooltip>
+            ดึงข้อมูลล่าสุดจาก Google Sheet
+            <div v-if="state.loadedAt">อัปเดตล่าสุด {{ new Date(state.loadedAt).toLocaleString('th-TH') }}</div>
+            <div v-if="uploadEnabled">Apps Script v{{ scriptVersion || '?' }}</div>
+          </q-tooltip>
         </q-btn>
         <q-btn flat round icon="open_in_new" :href="sheetUrl" target="_blank">
           <q-tooltip>เปิด Google Sheet</q-tooltip>
@@ -30,56 +34,37 @@
     </q-header>
 
     <q-drawer v-model="drawer" show-if-above bordered :width="256" class="app-drawer">
-      <q-list padding>
-        <q-item clickable to="/" exact class="nav-item" active-class="nav-active">
+      <q-list padding tag="nav" aria-label="เมนูหลัก">
+        <q-item dense clickable to="/" exact class="nav-item" active-class="nav-active">
           <q-item-section avatar><q-icon name="dashboard" color="grey-6" /></q-item-section>
           <q-item-section>ภาพรวม</q-item-section>
         </q-item>
-        <q-separator spaced />
-
-        <!-- นิยาย -->
-        <q-item-label header class="q-py-xs">นิยาย</q-item-label>
-        <q-item v-for="n in novels" :key="n.id" clickable :to="`/novel/${n.id}`" class="nav-item" active-class="nav-active">
-          <q-item-section avatar><q-icon name="menu_book" color="clay" /></q-item-section>
-          <q-item-section>
-            <q-item-label lines="1">{{ n.cells[1] }}</q-item-label>
-            <q-item-label caption>{{ n.id }}</q-item-label>
-          </q-item-section>
+        <q-item dense clickable :to="{ name: 'aiWorkspace' }" class="nav-item" active-class="nav-active">
+          <q-item-section avatar><q-icon name="auto_awesome" color="accent" /></q-item-section>
+          <q-item-section>พื้นที่ทำงาน AI</q-item-section>
         </q-item>
-        <q-item clickable to="/novels" exact class="nav-item" active-class="nav-active">
+        <q-item dense clickable :to="{ name: 'novels' }" exact class="nav-item" active-class="nav-active"
+          :class="{ 'nav-active': route.name === 'novel' || route.name === 'read' }">
           <q-item-section avatar><q-icon name="auto_stories" color="grey-6" /></q-item-section>
-          <q-item-section>
-            <q-item-label lines="1">{{ novels.length ? 'นิยายทั้งหมด' : 'โครงเรื่อง' }}</q-item-label>
-            <q-item-label caption>Novels</q-item-label>
-          </q-item-section>
-          <q-item-section side><q-badge class="soft-badge" :label="novels.length" /></q-item-section>
+          <q-item-section>นิยายทั้งหมด</q-item-section>
         </q-item>
 
         <q-separator spaced />
-        <q-item-label header class="q-py-xs">ข้อมูลโลก</q-item-label>
-        <q-item
-          v-for="(def, key) in navSheets" :key="key" clickable :to="`/${key}`"
-          class="nav-item" active-class="nav-active"
-        >
-          <q-item-section avatar><q-icon :name="def.icon" :color="def.color" /></q-item-section>
-          <q-item-section>
-            <q-item-label lines="1">{{ def.label }}</q-item-label>
-            <q-item-label caption>{{ def.en }}</q-item-label>
-          </q-item-section>
-          <q-item-section side v-if="counts[key] != null">
-            <q-badge class="soft-badge" :label="counts[key]" />
-          </q-item-section>
-        </q-item>
+        <q-expansion-item v-for="section in sections" :key="section.label" dense
+          :label="section.label" :icon="section.icon"
+          :model-value="openSection === section.label"
+          :header-class="section.keys.includes(route.name) ? 'nav-item nav-active' : 'nav-item'"
+          @update:model-value="toggleSection(section.label, $event)">
+          <q-item v-for="key in section.keys" :key="key" dense clickable :to="{ name: key }"
+            class="nav-item nav-subitem" active-class="nav-active">
+            <q-item-section avatar><q-icon :name="SHEETS[key].icon" :color="SHEETS[key].color" size="18px" /></q-item-section>
+            <q-item-section>{{ SHEETS[key].label }}</q-item-section>
+          </q-item>
+        </q-expansion-item>
       </q-list>
-      <div class="q-pa-md text-caption" style="color: var(--text-2)" v-if="state.loadedAt">
-        อัปเดตล่าสุด {{ new Date(state.loadedAt).toLocaleString('th-TH') }}
-        <div v-if="uploadEnabled" class="q-mt-xs">
-          Apps Script v{{ scriptVersion || '?' }}
-          <span v-if="scriptOutdated" class="text-warning">
-            — ยังไม่ได้ deploy v{{ EXPECTED_SCRIPT_VERSION }}
-            <q-tooltip>วางโค้ดใหม่จาก apps-script/Code.gs แล้ว Deploy → Manage deployments → ✎ → New version</q-tooltip>
-          </span>
-        </div>
+      <div v-if="state.loadedAt && uploadEnabled && scriptVersion && scriptOutdated" class="q-px-md q-pb-sm text-caption text-warning">
+        Apps Script ยังไม่ได้ deploy v{{ EXPECTED_SCRIPT_VERSION }}
+        <q-tooltip>วางโค้ดใหม่จาก apps-script/Code.gs แล้ว Deploy → Manage deployments → ✎ → New version</q-tooltip>
       </div>
     </q-drawer>
 
@@ -96,9 +81,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { SHEETS, SHEET_ID } from '@/config/sheets'
 import { useNovelData } from '@/composables/useNovelData'
 import DetailDialog from '@/components/DetailDialog.vue'
@@ -107,21 +92,32 @@ import { uploadEnabled, fetchScriptVersion, EXPECTED_SCRIPT_VERSION } from '@/se
 
 const $q = useQuasar()
 const router = useRouter()
-const { state, loadAll, tables } = useNovelData()
+const route = useRoute()
+const { state, loadAll } = useNovelData()
 const { loadDocList } = useManuscripts()
 
 const drawer = ref(false)
 const q = ref('')
 const sheetUrl = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`
 
-const navSheets = Object.fromEntries(Object.entries(SHEETS).filter(([, d]) => !d.hidden))
-const novels = computed(() => tables.value.novels?.rows || [])
+const sections = [
+  { label: 'โลกและตัวละคร', icon: 'public', keys: ['islands', 'characters', 'races', 'factions', 'monsters', 'power', 'skills'] },
+  { label: 'ไทม์ไลน์และ Canon', icon: 'timeline', keys: ['timeline', 'events', 'battles', 'facts', 'conflicts', 'links'] },
+  {
+    label: 'ฉบับร่างและสตอรีบอร์ด', icon: 'folder_open',
+    keys: ['draftStoryboards', 'draftNovelIndex', 'draftStory02', 'draftRenIndex', 'draftDragon', 'draftMonsters', 'draftDemonRanks', 'draftPowerRanks']
+  }
+]
+const openSection = ref(null)
 
-const counts = computed(() => {
-  const out = {}
-  for (const [k, t] of Object.entries(tables.value)) out[k] = t.rows.length
-  return out
-})
+watch(() => route.name, name => {
+  openSection.value = sections.find(section => section.keys.includes(name))?.label ?? null
+}, { immediate: true })
+
+function toggleSection (label, open) {
+  if (open) openSection.value = label
+  else if (openSection.value === label) openSection.value = null
+}
 
 function doSearch () {
   if (q.value?.trim()) router.push({ name: 'search', query: { q: q.value.trim() } })
@@ -153,3 +149,14 @@ onMounted(() => {
   loadAll()
 })
 </script>
+
+<style scoped>
+.nav-item {
+  min-height: 40px;
+}
+
+.nav-subitem {
+  margin-inline-start: 24px;
+  font-size: 0.875rem;
+}
+</style>
